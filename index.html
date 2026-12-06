@@ -173,7 +173,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 const KEY='kantin-proto-v1';
-const APPV='2026-12-07.0034';
+const APPV='2026-12-07.0057';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -547,8 +547,8 @@ async function loadDemo(){try{const r=await fetch('demo.json');const d=await r.j
   const n=sh(d);n.out=[];n.servant='';n.seen=0;n.api='';n.key='';n.demo=1;localStorage.setItem(KEY,JSON.stringify(n));location.reload()}
   catch(e){toast('مقدرتش أحمّل بيانات التجربة',1)}}
 function firstAdmin(){
-  openSheet(`<img src="logo.png" class="biglogo" alt=""><h2>أول تشغيل</h2><p class="mut">اعمل حساب أول مسؤول. المسؤول بيشوف الحسابات وبيضيف الخدام.</p><input class="inp" id="fn" placeholder="الاسم زي ما مكتوب في الحسابات (مثلاً: يوسف)"><p></p><input class="inp" id="fp" type="password" inputmode="numeric" placeholder="رقم سري (٤ أرقام على الأقل)"><p id="fe" style="color:var(--clay);font-weight:700;min-height:1.5em;margin:6px 0"></p><button class="btn pri" id="fo" style="width:100%">اعمل الحساب</button><p></p><button class="btn" id="fdemo" style="width:100%">أو جرّب ببيانات تجربة (يومين شغل)</button>`,true);
-  $('#fdemo').onclick=loadDemo;
+  openSheet(`<img src="logo.png" class="biglogo" alt=""><h2>أول تشغيل</h2><p class="mut">اعمل حساب أول مسؤول. المسؤول بيشوف الحسابات وبيضيف الخدام.</p><input class="inp" id="fn" placeholder="الاسم زي ما مكتوب في الحسابات (مثلاً: يوسف)"><p></p><input class="inp" id="fp" type="password" inputmode="numeric" placeholder="رقم سري (٤ أرقام على الأقل)"><p id="fe" style="color:var(--clay);font-weight:700;min-height:1.5em;margin:6px 0"></p><button class="btn pri" id="fo" style="width:100%">اعمل الحساب</button>${LIVE?'':'<p></p><button class="btn" id="fdemo" style="width:100%">أو جرّب ببيانات تجربة (يومين شغل)</button>'}`,true);
+  if($('#fdemo'))$('#fdemo').onclick=loadDemo;
   $('#fo').onclick=async()=>{const n=$('#fn').value.trim(),pn=digits($('#fp').value);const err=m=>{$('#fe').textContent=m;toast(m,1)};if(!n){err('اكتب الاسم');return}if(!/^\d{4,8}$/.test(pn)){err('الرقم السري لازم يكون من ٤ لـ ٨ أرقام، أرقام بس');return}
     try{
     const u={n,r:'admin',h:await pinHash(n,pn),on:true,ip:true};S.users.push(u);S.servant=n;S.seen=Date.now();save();queue('user',u);closeSheet(true);afterLogin()}catch(e){err('حصلت مشكلة: '+e.message)}};
@@ -1323,7 +1323,7 @@ function rDay(){
   <details class="sec"><summary>القوايم (الاختيارات في الدروب داون)</summary><p class="mut">أسباب المرتجع، الموردين، الأقسام، البلاد، مواعيد الاستلام… تتعدّل من هنا وتوصل لكل الموبايلات.</p>${Object.entries(LDEF).map(([k,x])=>`<div class="line"><span class="nm">${esc(x.n)}<br><span class="mut">${ar(LV(k).length)} اختيار${lAll(k).some(y=>y.off)?' · '+ar(lAll(k).filter(y=>y.off).length)+' مقفول':''}</span></span><button class="btn" data-lst="${k}" style="min-height:40px">تعديل</button></div>`).join('')}</details>
   <details class="sec"><summary>تصدير لـ ERPNext</summary><div class="qk ex"><button class="btn" data-ex="items">الأصناف والأسعار</button><button class="btn" data-ex="stock">الجرد (رصيد افتتاحي)</button><button class="btn" data-ex="sales">مبيعات النهارده</button><button class="btn" data-ex="buy">استلام البضاعة</button><button class="btn" data-ex="dlv">أوردرات اتسلّمت النهارده</button><button class="btn" data-ex="host">الضيافة النهارده</button></div>
   <p class="mut">ملفات CSV، وأسامي الأعمدة هي أسامي الحقول في ERPNext نفسها، فالـ Data Import بيلاقيها في أي نسخة.</p></details>
-  <details class="sec"><summary>بيانات التجربة</summary><p class="mut">${S.demo?'إنت شغال دلوقتي على بيانات تجربة.':'تقدر تحمّل يومين شغل تجريبيين تتفرج عليهم.'} الزرارين دول بيمسحوا كل اللي على الموبايل ده.</p><div class="row2"><button class="btn" id="dml">حمّل بيانات التجربة</button><button class="btn" id="dmx">امسح كل حاجة وابدأ من الأول</button></div></details>
+  ${LIVE&&!S.demo?'':`<details class="sec"><summary>بيانات التجربة</summary><p class="mut">${S.demo?'إنت شغال دلوقتي على بيانات تجربة.':'تقدر تحمّل يومين شغل تجريبيين تتفرج عليهم.'} الزرارين دول بيمسحوا كل اللي على الموبايل ده.</p><div class="row2"><button class="btn" id="dml">حمّل بيانات التجربة</button><button class="btn" id="dmx">امسح كل حاجة وابدأ من الأول</button></div></details>`}
   ${S.api?devsHTML():''}
   ${LIVE?'':`<details class="sec"><summary>الربط بالشيت</summary><button class="btn" id="cfg" style="width:100%">إعدادات الربط بالشيت</button><p></p></details>`}`;
   if($('#cfg'))$('#cfg').onclick=()=>{openSheet(`<h2>الربط بالشيت</h2><p class="mut">لينك الـ Web app بتاع الشيت.</p><input class="inp" id="ca" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(S.api)}"><p></p><button class="btn pri" id="cs" style="width:100%">احفظ واتصل</button><p class="mut">${ar(S.out.length)} عملية مستنية تترفع.</p>`);$('#cs').onclick=()=>{S.api=$('#ca').value.trim();save();closeSheet();pull().then(push)}};
@@ -1332,7 +1332,7 @@ function rDay(){
     x.on=!x.on;x.lby=S.servant;queue('dev',{id:x.id,act:x.on?'open':'lock'});save();render();toast(x.on?'الموبايل اتفتح ✓':'الموبايل اتقفل ✓ ومش هيقدر يبعت حاجة')});
   if($('#mypin'))$('#mypin').onclick=()=>newPin(false);
   $('#flt').onclick=()=>floatPane(d);
-  const two=(id,f)=>{const b=$(id);b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='هيمسح كل اللي على الموبايل ده. دوس تاني';b.classList.add('cl');return}f()}};
+  const two=(id,f)=>{const b=$(id);if(!b)return;b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='هيمسح كل اللي على الموبايل ده. دوس تاني';b.classList.add('cl');return}f()}};
   two('#dml',loadDemo);two('#dmx',()=>{localStorage.removeItem(KEY);location.reload()});
   const irFind=k=>{const [a,sid]=k.split('|');if(a[0]==='o'){const o=S.orders.find(x=>x.id==a.slice(1));const r=o&&(o.refs||[]).find(x=>x.sid==sid);return r?{o,r,amt:r.amt}:null}const s=allSales().find(x=>x.id==sid);return s?{s,amt:-s.tot}:null};
   document.querySelectorAll('[data-irf],[data-irc]').forEach(b=>b.onclick=()=>{const cash=!!b.dataset.irc,x=irFind(b.dataset.irf||b.dataset.irc);if(!x)return;
