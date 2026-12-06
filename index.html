@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>كاشير الكانتين</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5B3A29">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الكانتين">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -166,6 +172,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 const KEY='kantin-proto-v1';
+const APPV='2026-12-06.2313';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -174,6 +181,13 @@ const LIVE=location.hostname==='cantinestmary.github.io';
 if(LIVE&&!S.demo)S.api=LIVE_API;
 delete S.key;S.tok=S.tok||{};S.known=S.known||{};S.fail=S.fail||{};
 S.out=S.out.filter(o=>o.by!=='أول تشغيل');
+// الأخطاء: أي خطأ بيحصل على الموبايل بيتحفظ ويطلع للشيت (شيت «أخطاء») ويظهر للمسؤول
+S.errs=S.errs||[];
+const logErr=(msg,where)=>{try{msg=String(msg||'').slice(0,300);if(!msg||/ResizeObserver|Script error\.?$/.test(msg))return;
+  const e=S.errs.find(x=>x.m===msg&&x.w===where);if(e){e.c=(e.c||1)+1;e.t=Date.now()}else S.errs.push({t:Date.now(),m:msg,w:String(where||'').slice(0,200),n:S.servant||'',tab:(()=>{try{return tab}catch(x){return ''}})(),v:APPV});
+  S.errs=S.errs.slice(-30);localStorage.setItem(KEY,JSON.stringify(S))}catch(x){}};
+addEventListener('error',e=>logErr(e.message,(e.filename||'').split('/').pop()+':'+(e.lineno||'')+':'+(e.colno||'')));
+addEventListener('unhandledrejection',e=>logErr(e.reason&&(e.reason.message||e.reason),(e.reason&&e.reason.stack||'').split('\n')[1]||'promise'));
 const dropTok=n=>{delete S.tok[n];delete S.known[n];save()};
 const devName=()=>{const u=navigator.userAgent,m=u.match(/Android[^;)]*;\s*([^;)]+?)(?:\sBuild|\))/);
   const os=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':m?m[1].trim():/Android/.test(u)?'Android':/Macintosh/.test(u)?'Mac':/Windows/.test(u)?'Windows':/Linux/.test(u)?'كمبيوتر':'موبايل';
@@ -182,12 +196,14 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('
 const queue=(type,data)=>{S.out.push({id:type+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),type,data,by:S.servant});save();push()};
 let pushing=false;
 async function push(){
-  if(!S.api||pushing||!S.out.length||navigator.onLine===false){syncPill();return}
+  if(!S.api||pushing||(!S.out.length&&!S.errs.length)||navigator.onLine===false){syncPill();return}
   pushing=true;
   // كل عملية بتطلع بتصريح صاحبها. اللي مالوش تصريح على الموبايل ده بتستنى لحد ما يدخل تاني والنت شغال
   const ops=S.out.filter(o=>S.tok[o.by]).slice(0,40).map(o=>({...o,tok:S.tok[o.by]}));
-  if(!ops.length){pushing=false;syncPill();return}
-  try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify({ops})});const j=await r.json();
+  const etok=S.tok[S.servant]||Object.values(S.tok)[0],errs=etok?S.errs.slice():[];
+  if(!ops.length&&!errs.length){pushing=false;syncPill();return}
+  try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify(errs.length?{ops,errs,etok,dev:devName()}:{ops})});const j=await r.json();
+    if(j.ok&&j.errs!=null){const sent=new Set(errs.map(e=>e.t+'|'+e.m));S.errs=S.errs.filter(e=>!sent.has(e.t+'|'+e.m));save()}
     if(j.ok){if(j.refused&&j.refused.length)toast('الشيت رفض '+ar(j.refused.length)+' عملية: '+j.refused[0].why,1);const d=new Set(j.done);S.out=S.out.filter(o=>!d.has(o.id));S.synced=Date.now();
       (j.tok||[]).forEach(dropTok);save();if((j.tok||[]).includes(S.servant)){toast('لازم تدخل تاني برقمك السري والنت شغال',1);login()}}
   }catch(e){}
@@ -204,7 +220,7 @@ async function pull(){
       if(S.servant&&!S.tok[S.servant]){toast('لازم تدخل تاني برقمك السري والنت شغال',1);login()}
       else if(!S.servant&&$('#rt')&&S.users.length)login();
       syncPill();return}
-    if(j.devs){S.devs=j.devs;S.alerts=j.alerts||[]}
+    if(j.devs){S.devs=j.devs;S.alerts=j.alerts||[];S.aerrs=j.errs||[];S.bak=j.bak||null}
     if(j.items.length){const ph={};BASE.forEach(i=>ph[i.b]=i.i);ITEMS=j.items.map(i=>({...i,i:ph[i.b]||i.i||''}));BY={};ITEMS.forEach(i=>BY[i.b]=i);
       const po=new Set(S.out.filter(o=>o.type==='item').map(o=>o.data.b)),pu=new Set(S.out.filter(o=>o.type==='iupd').map(o=>o.data.b));
       S.extra=(S.extra||[]).filter(i=>po.has(i.b));S.extra.forEach(i=>{if(!BY[i.b]){ITEMS.push(i);BY[i.b]=i}});
@@ -576,7 +592,13 @@ function erpExport(kind,L){
 const dtm=ts=>ts?new Date(ts).toLocaleString('ar-EG',{weekday:'short',day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'}):'';
 function devsHTML(){const D=(S.devs||[]).slice().sort((a,b)=>(b.on-a.on)||(b.last-a.last)),A=S.alerts||[];
   return `<details class="sec" ${A.some(a=>Date.now()-a.t<864e5)?'open':''}><summary>التنبيهات${A.length?' ('+ar(A.length)+')':''}</summary><p class="mut">آخر ٧ أيام: عمليات الشيت رفضها، رقم سري غلط، وأسعار مختلفة عن سعر الصنف.</p>${A.map(a=>`<div class="line"><span class="nm">${esc(a.what)}<br><span class="mut">${esc(a.by)} · ${dtm(a.t)}</span></span></div>`).join('')||'<p class="mut">مفيش تنبيهات.</p>'}</details>
-  <details class="sec"><summary>الأجهزة (${ar(D.filter(d=>d.on).length)} شغال)</summary><p class="mut">كل موبايل حد دخل عليه. لو موبايل ضاع أو اتسرق، اقفله من هنا.</p>${D.map(d=>`<div class="line"><span class="nm">${esc(d.n)} <span class="tag ${d.on?'ok':''}">${d.on?'شغال':'مقفول'}</span><br><span class="mut">${esc(d.dev)} · آخر استخدام ${dtm(d.last)}${!d.on&&d.lby?' · قفله '+esc(d.lby):''}</span></span><button class="btn" data-dv="${esc(d.id)}" style="min-height:40px">${d.on?'اقفل الموبايل ده':'افتحه'}</button></div>`).join('')||'<p class="mut">لسه.</p>'}<p></p><button class="btn" id="mypin" style="width:100%">غيّر رقمي السري</button></details>`}
+  <details class="sec"><summary>الأجهزة (${ar(D.filter(d=>d.on).length)} شغال)</summary><p class="mut">كل موبايل حد دخل عليه. لو موبايل ضاع أو اتسرق، اقفله من هنا.</p>${D.map(d=>`<div class="line"><span class="nm">${esc(d.n)} <span class="tag ${d.on?'ok':''}">${d.on?'شغال':'مقفول'}</span><br><span class="mut">${esc(d.dev)} · آخر استخدام ${dtm(d.last)}${!d.on&&d.lby?' · قفله '+esc(d.lby):''}</span></span><button class="btn" data-dv="${esc(d.id)}" style="min-height:40px">${d.on?'اقفل الموبايل ده':'افتحه'}</button></div>`).join('')||'<p class="mut">لسه.</p>'}<p></p><button class="btn" id="mypin" style="width:100%">غيّر رقمي السري</button></details>${errsHTML()}`}
+// أخطاء الأبلكيشن على الموبايلات (آخر ٧ أيام) + آخر نسخة احتياطية من الشيت
+function errsHTML(){const E=S.aerrs||[],B=S.bak,old=!B||Date.now()-B.t>36*36e5;
+  return `<details class="sec" ${E.some(e=>Date.now()-e.t<864e5)||(B&&old)?'open':''}><summary>أخطاء الأبلكيشن${E.length?' ('+ar(E.length)+')':''}${B&&old?' · النسخة الاحتياطية متأخرة':''}</summary>
+  <p class="mut">لو الأبلكيشن وقع أو حصل فيه خطأ على موبايل حد، بيظهر هنا. ابعت الصورة دي لـ Claude.</p>${E.map(e=>`<div class="line"><span class="nm">${esc(e.m)}${e.c>1?' <span class="tag">×'+ar(e.c)+'</span>':''}<br><span class="mut">${esc(e.n||'قبل الدخول')} · ${esc(e.dev||'')} · ${esc(e.tab||'')} · ${dtm(e.t)} · نسخة ${esc(e.v||'')}</span></span></div>`).join('')||'<p class="mut">مفيش أخطاء.</p>'}
+  <p class="mut">${B?'آخر نسخة احتياطية من الشيت: '+dtm(B.t)+(B.n?' · عندنا '+ar(B.n)+' نسخة':'')+(B.err?' · آخر محاولة فشلت: '+esc(B.err):''):'النسخة الاحتياطية الأوتوماتيك لسه ماتشغلتش.'}</p>
+  <p class="mut">نسخة الأبلكيشن على الموبايل ده: ${esc(APPV)}</p></details>`}
 function rUsers(){
   return `<h3>الحسابات</h3>`+S.users.map((u,k)=>`<div class="line"><span class="nm">${esc(u.n)} <span class="tag ${u.r==='admin'?'cl':''}">${u.r==='admin'?'مسؤول':'خادم'}</span>${u.on===false?' <span class="tag">موقوف</span>':''}${u.ip?' <span class="tag ok">بيأكد الإنستا باي</span>':''}</span><button class="btn" data-ue="${k}" style="min-height:40px">تعديل</button></div>`).join('')+
   `<p></p><button class="btn pri" id="ua">+ ضيف خادم أو مسؤول</button>`;
@@ -1467,6 +1489,21 @@ $('#cam').onchange=async e=>{
   if(!code){typeCode('مقدرتش أقرا الباركود من الصورة');return}
   onCode(code);
 };
+// يفتح من غير نت + «فيه تحديث»: الـ Service Worker في الأبلكيشن الحقيقي بس (مش النموذج التجريبي)
+if(LIVE&&'serviceWorker' in navigator){
+  const upd=w=>{if(!w||$('#updb'))return;const b=document.createElement('button');b.id='updb';b.className='btn pri';
+    b.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:60;min-height:52px;font-size:17px;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+    b.textContent='فيه نسخة جديدة من الأبلكيشن، دوس هنا';b.onclick=()=>{b.textContent='بيتحدّث…';w.postMessage('skip')};document.body.appendChild(b)};
+  let reloading=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading)return;reloading=true;save();location.reload()});
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    if(reg.waiting&&navigator.serviceWorker.controller)upd(reg.waiting);
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)upd(w)})});
+    const chk=()=>{if(navigator.onLine!==false)reg.update().catch(()=>{})};setInterval(chk,15*60000);addEventListener('online',chk);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
+    // صور الأصناف تتخزن في الخلفية عشان تبان من غير نت
+    navigator.serviceWorker.ready.then(r=>setTimeout(()=>{const L=[...new Set((BASE||[]).map(i=>i.i).filter(x=>x&&/^img\//.test(x)))];if(L.length&&r.active)r.active.postMessage({imgs:L})},8000));
+  }).catch(e=>logErr('sw: '+(e&&e.message||e),'sw'));
+}
 fetch('items.json').then(r=>r.json()).then(d=>{fixNames();BASE=d;ITEMS=d.concat(S.extra||[]);d.forEach(i=>BY[i.b]=i);ITEMS.forEach(i=>BY[i.b]=i);applyPupd();render();syncPill();pull().then(push);if(!S.servant||Date.now()-(S.seen||0)>LOCK_MIN*60000)login()}).catch(()=>{$('#main').innerHTML='<p>مقدرتش أحمّل الأصناف. اقفل الصفحة وافتحها تاني.</p>'});
 }
 </script>
