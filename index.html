@@ -166,27 +166,50 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 const KEY='kantin-proto-v1';
-let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',key:'',synced:0};
+let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+// الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
+const LIVE_API='https://script.google.com/macros/s/AKfycbzcn5GGldGol7NyJZllMqrh4Mso0Y8m2-r2GX96qx7sOQPcgvhSbCH-VaFvxPz3Oqztsw/exec';
+const LIVE=location.hostname==='cantinestmary.github.io';
+if(LIVE&&!S.demo)S.api=LIVE_API;
+delete S.key;S.tok=S.tok||{};S.known=S.known||{};S.fail=S.fail||{};
+S.out=S.out.filter(o=>o.by!=='أول تشغيل');
+const dropTok=n=>{delete S.tok[n];delete S.known[n];save()};
+const devName=()=>{const u=navigator.userAgent,m=u.match(/Android[^;)]*;\s*([^;)]+?)(?:\sBuild|\))/);
+  const os=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':m?m[1].trim():/Android/.test(u)?'Android':/Macintosh/.test(u)?'Mac':/Windows/.test(u)?'Windows':/Linux/.test(u)?'كمبيوتر':'موبايل';
+  const br=/Edg\//.test(u)?'Edge':/CriOS|Chrome\//.test(u)?'Chrome':/FxiOS|Firefox/.test(u)?'Firefox':/Safari/.test(u)?'Safari':'';return (os+(br?' – '+br:'')).slice(0,60)};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('مقدرتش أحفظ على الموبايل ده',1)}};
-const queue=(type,data)=>{S.out.push({id:type+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),type,data,by:S.servant,h:me()?.h||''});save();push()};
+const queue=(type,data)=>{S.out.push({id:type+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),type,data,by:S.servant});save();push()};
 let pushing=false;
 async function push(){
   if(!S.api||pushing||!S.out.length||navigator.onLine===false){syncPill();return}
   pushing=true;
-  try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify({key:S.key,ops:S.out.slice(0,40)})});const j=await r.json();
-    if(j.ok){if(j.refused&&j.refused.length)toast('الشيت رفض '+ar(j.refused.length)+' عملية: '+j.refused[0].why,1);const d=new Set(j.done);S.out=S.out.filter(o=>!d.has(o.id));S.synced=Date.now();save()}else if(j.err==='key')toast('مفتاح الربط غلط',1);
+  // كل عملية بتطلع بتصريح صاحبها. اللي مالوش تصريح على الموبايل ده بتستنى لحد ما يدخل تاني والنت شغال
+  const ops=S.out.filter(o=>S.tok[o.by]).slice(0,40).map(o=>({...o,tok:S.tok[o.by]}));
+  if(!ops.length){pushing=false;syncPill();return}
+  try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify({ops})});const j=await r.json();
+    if(j.ok){if(j.refused&&j.refused.length)toast('الشيت رفض '+ar(j.refused.length)+' عملية: '+j.refused[0].why,1);const d=new Set(j.done);S.out=S.out.filter(o=>!d.has(o.id));S.synced=Date.now();
+      (j.tok||[]).forEach(dropTok);save();if((j.tok||[]).includes(S.servant)){toast('لازم تدخل تاني برقمك السري والنت شغال',1);login()}}
   }catch(e){}
   pushing=false;syncPill();if(S.out.length&&S.synced>Date.now()-3000)setTimeout(push,500);
 }
 async function pull(){
   if(!S.api||navigator.onLine===false)return;
-  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'key='+encodeURIComponent(S.key));const j=await r.json();if(!j.ok)return;
+  const tk=S.tok[S.servant]||Object.values(S.tok)[0]||'';
+  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'tok='+encodeURIComponent(tk));const j=await r.json();if(!j.ok)return;
+    if(j.pub){
+      // التصريح اتقفل أو مفيش تصريح: أسامي الحسابات بس
+      if(j.err==='tok'){const n=Object.keys(S.tok).find(k=>S.tok[k]===tk);if(n)dropTok(n)}
+      const pend=new Set(S.out.filter(o=>o.type==='user').map(o=>o.data.n));S.users=j.users.filter(u=>!pend.has(u.n)).concat(S.users.filter(u=>pend.has(u.n)));save();
+      if(S.servant&&!S.tok[S.servant]){toast('لازم تدخل تاني برقمك السري والنت شغال',1);login()}
+      else if(!S.servant&&$('#rt')&&S.users.length)login();
+      syncPill();return}
+    if(j.devs){S.devs=j.devs;S.alerts=j.alerts||[]}
     if(j.items.length){const ph={};BASE.forEach(i=>ph[i.b]=i.i);ITEMS=j.items.map(i=>({...i,i:ph[i.b]||i.i||''}));BY={};ITEMS.forEach(i=>BY[i.b]=i);
       const po=new Set(S.out.filter(o=>o.type==='item').map(o=>o.data.b)),pu=new Set(S.out.filter(o=>o.type==='iupd').map(o=>o.data.b));
       S.extra=(S.extra||[]).filter(i=>po.has(i.b));S.extra.forEach(i=>{if(!BY[i.b]){ITEMS.push(i);BY[i.b]=i}});
       S.pupd=Object.fromEntries(Object.entries(S.pupd||{}).filter(([b])=>pu.has(b)));applyPupd()}
-    else if(!S.seeded){BASE.forEach(i=>S.out.push({id:'item-seed-'+i.b,type:'item',data:i,by:'أول تشغيل'}));S.seeded=1;save();push()}
+    else if(!S.seeded&&isAdmin()&&S.tok[S.servant]){BASE.forEach(i=>S.out.push({id:'item-seed-'+i.b,type:'item',data:i,by:S.servant}));S.seeded=1;save();push()}
     if(j.recs){S.rrecs=j.recs;const pr=new Set(S.out.filter(o=>o.type==='rec').map(o=>String(o.data.id)));S.recs=(S.recs||[]).filter(r=>pr.has(String(r.id)))}
     const pend=new Set(S.out.filter(o=>o.type==='order').map(o=>String(o.data.id)));
     S.orders=j.orders.map(o=>normOrder({...o,id:Number(o.id)})).filter(o=>!pend.has(String(o.id))).concat(S.orders.filter(o=>pend.has(String(o.id))));
@@ -201,7 +224,8 @@ async function pull(){
   syncPill();
 }
 function syncPill(){const el=$('#sync');if(!S.api){el.textContent='نسخة تجريبية: البيانات على الموبايل ده بس';return}
-  el.textContent=S.out.length?ar(S.out.length)+' مستني النت':(navigator.onLine===false?'النت قاطع':'');el.hidden=!el.textContent}
+  const held=[...new Set(S.out.filter(o=>!S.tok[o.by]).map(o=>o.by))];
+  el.textContent=S.out.length?ar(S.out.length)+' مستني النت'+(held.length?' ('+held.join('، ')+': لازم يدخل تاني والنت شغال)':''):(navigator.onLine===false?'النت قاطع':'');el.hidden=!el.textContent}
 let BASE=[];
 function applyPupd(){Object.entries(S.pupd||{}).forEach(([b,v])=>{const it=BY[b];if(it){it.p=v.p;it.c=v.c;delete it.pend}})}
 let ITEMS=[],BY={},tab='sell',sec='',q='',cart={},ord=null,camFor='sell';
@@ -447,10 +471,23 @@ function chooseMode(){
   <p class="mut">المحطة بتشوف الطلبات المدفوعة بس، والموبايل مش بينام.</p>`,true);
   document.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{S.station=b.dataset.md;lastWait=-1;tab=S.station?'st':'sell';save();closeSheet(true);render();scrollTo(0,0)});
 }
+function enter(n,pin){
+  S.servant=n;S.seen=Date.now();save();closeSheet(true);
+  if(isAdmin()&&S.api&&pin.length<6){newPin(true);return}
+  afterLogin()}
+// المسؤول بيدخل على البيع على طول، ولو عايز يقف على محطة يغيّرها من زرارها. الخدام بيختاروا
+function afterLogin(){if(isAdmin()){S.station='';tab='sell';lastWait=-1;save();render();scrollTo(0,0)}else chooseMode()}
+// المسؤول رقمه السري ٦ أرقام على الأقل
+function newPin(must){const u=me();
+  openSheet(`<h2>${must?'رقمك السري لازم يبقى ٦ أرقام':'غيّر رقمك السري'}</h2><p class="mut">المسؤول بيقدر يعمل كل حاجة، فرقمه السري ٦ أرقام أو أكتر.</p><input class="inp" id="np1" type="password" inputmode="numeric" placeholder="الرقم الجديد (٦ أرقام أو أكتر)"><p></p><input class="inp" id="np2" type="password" inputmode="numeric" placeholder="اكتبه تاني"><p></p><button class="btn pri" id="nps" style="width:100%">احفظ</button>`,must);
+  $('#nps').onclick=async()=>{const a=digits($('#np1').value),b=digits($('#np2').value);
+    if(!/^\d{6,8}$/.test(a)){toast('٦ أرقام أو أكتر، أرقام بس',1);return}if(a!==b){toast('الرقمين مش زي بعض',1);return}
+    const h=await pinHash(u.n,a);S.known[u.n]=h;queue('user',{n:u.n,r:u.r,h,on:true,ip:!!u.ip});closeSheet(true);toast('اتغيّر ✓');afterLogin()}}
 function login(){
   S.servant='';save();render();
   const users=S.users.filter(u=>u.on!==false);
-  if(!users.length){firstAdmin();return}
+  if(!users.length&&!S.api){firstAdmin();return}
+  if(!users.length){openSheet(`<img src="logo.png" class="biglogo" alt=""><h2>مستني الحسابات من الشيت</h2><p class="mut">أول مرة على الموبايل ده لازم النت يبقى شغال. لو الشيت لسه مفيهوش حسابات، أول مسؤول بيتعمل من المحرر بتاع الشيت.</p><button class="btn pri" id="rt" style="width:100%">جرّب تاني</button>`,true);$('#rt').onclick=()=>pull().then(()=>{if(S.users.length)login();else toast('لسه مفيش حسابات أو النت قاطع',1)});return}
   openSheet(`<img src="logo.png" class="biglogo" alt=""><h2>مين بيستخدم الموبايل؟</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${users.map(u=>`<button class="btn" data-u="${esc(u.n)}" style="min-height:60px">${esc(u.n)}${u.r==='admin'?'<br><span class="mut">مسؤول</span>':''}</button>`).join('')}</div>`,true);
   document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>pinPad(b.dataset.u));
 }
@@ -461,7 +498,20 @@ function pinPad(n){
   <div class="grid" style="grid-template-columns:repeat(3,1fr);direction:ltr">${[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k=>`<button class="btn ${k==='✓'?'ok':''}" data-k="${k}" style="min-height:58px;font-size:22px">${typeof k==='number'?ar(k):k}</button>`).join('')}</div>
   <p></p><button class="btn" id="back" style="width:100%">رجوع</button>`,true);
   draw();
-  const ok=async()=>{const u=S.users.find(x=>x.n===n);if(u&&u.h===await pinHash(n,pin)){S.servant=n;S.seen=Date.now();save();closeSheet(true);chooseMode()}else{pin='';draw();toast('الرقم السري غلط',1)}};
+  const bad=m=>{pin='';draw();toast(m||'الرقم السري غلط',1)};
+  const ok=async()=>{if(!pin)return;const h=await pinHash(n,pin),p=pin;
+    // النسخة التجريبية (من غير شيت): زي الأول
+    if(!S.api){const u=S.users.find(x=>x.n===n);if(u&&u.h===h)enter(n,p);else bad();return}
+    const f=S.fail[n]||{c:0,u:0};if(f.u>Date.now()){bad('الحساب مقفول على الموبايل ده لحد '+tm(f.u));return}
+    // دخل قبل كده على الموبايل ده ورقمه صح: يفتح من غير نت
+    if(S.known[n]&&S.tok[n]&&S.known[n]===h){delete S.fail[n];enter(n,p);return}
+    if(navigator.onLine===false){if(!S.known[n]){bad('أول دخول على الموبايل ده لازم يبقى النت شغال');return}
+      f.c++;if(f.c>=5){f.c=0;f.u=Date.now()+15*60000}S.fail[n]=f;save();bad(f.u>Date.now()?'الرقم السري غلط ٥ مرات. اتقفل ١٥ دقيقة':'');return}
+    $('#pd').textContent='لحظة…';
+    try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify({login:{n,h,dev:devName()}})});const j=await r.json();
+      if(!j.ok){bad(j.err);return}
+      S.tok[n]=j.tok;S.known[n]=h;delete S.fail[n];const k=S.users.findIndex(x=>x.n===n);if(k>=0)S.users[k]=j.u;else S.users.push(j.u);save();enter(n,p);pull().then(push)}
+    catch(e){bad('مقدرتش أوصل للشيت. اتأكد من النت وجرّب تاني')}};
   document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='⌫')pin=pin.slice(0,-1);else if(k==='✓')ok();else if(pin.length<8)pin+=k;draw()});
   $('#back').onclick=login;
   // كيبورد الماك أو الموبايل كمان، بالعربي أو الإنجليزي
@@ -483,7 +533,7 @@ function firstAdmin(){
   $('#fdemo').onclick=loadDemo;
   $('#fo').onclick=async()=>{const n=$('#fn').value.trim(),pn=digits($('#fp').value);const err=m=>{$('#fe').textContent=m;toast(m,1)};if(!n){err('اكتب الاسم');return}if(!/^\d{4,8}$/.test(pn)){err('الرقم السري لازم يكون من ٤ لـ ٨ أرقام، أرقام بس');return}
     try{
-    const u={n,r:'admin',h:await pinHash(n,pn),on:true,ip:true};S.users.push(u);S.servant=n;S.seen=Date.now();save();queue('user',u);closeSheet(true);chooseMode()}catch(e){err('حصلت مشكلة: '+e.message)}};
+    const u={n,r:'admin',h:await pinHash(n,pn),on:true,ip:true};S.users.push(u);S.servant=n;S.seen=Date.now();save();queue('user',u);closeSheet(true);afterLogin()}catch(e){err('حصلت مشكلة: '+e.message)}};
 }
 $('#who').onclick=()=>{openSheet(`<h2>${esc(S.servant)}</h2><p class="mut">${isAdmin()?'مسؤول':'خادم'}</p><button class="btn pri" id="lo" style="width:100%">اخرج (وسيب الموبايل لحد تاني)</button>`);$('#lo').onclick=()=>{closeSheet(true);login()}};
 const touch=()=>{if(S.servant){S.seen=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}};
@@ -521,6 +571,11 @@ function erpExport(kind,L){
   $('#dl').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name+' '+isoDay(today())+'.csv';document.body.appendChild(a);a.click();a.remove();toast('الملف نزل ✓')}catch(e){toast('التنزيل مش شغال هنا، استخدم انسخ',1)}};
   $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(text);toast('اتنسخ ✓')}catch(e){$('#ext').select();toast('علّم النص وانسخه',1)}};
 }
+// الأجهزة اللي اتدخل عليها، والتنبيهات (رفض، دخول غلط، سعر مختلف) آخر ٧ أيام
+const dtm=ts=>ts?new Date(ts).toLocaleString('ar-EG',{weekday:'short',day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'}):'';
+function devsHTML(){const D=(S.devs||[]).slice().sort((a,b)=>(b.on-a.on)||(b.last-a.last)),A=S.alerts||[];
+  return `<details class="sec" ${A.some(a=>Date.now()-a.t<864e5)?'open':''}><summary>التنبيهات${A.length?' ('+ar(A.length)+')':''}</summary><p class="mut">آخر ٧ أيام: عمليات الشيت رفضها، رقم سري غلط، وأسعار مختلفة عن سعر الصنف.</p>${A.map(a=>`<div class="line"><span class="nm">${esc(a.what)}<br><span class="mut">${esc(a.by)} · ${dtm(a.t)}</span></span></div>`).join('')||'<p class="mut">مفيش تنبيهات.</p>'}</details>
+  <details class="sec"><summary>الأجهزة (${ar(D.filter(d=>d.on).length)} شغال)</summary><p class="mut">كل موبايل حد دخل عليه. لو موبايل ضاع أو اتسرق، اقفله من هنا.</p>${D.map(d=>`<div class="line"><span class="nm">${esc(d.n)} <span class="tag ${d.on?'ok':''}">${d.on?'شغال':'مقفول'}</span><br><span class="mut">${esc(d.dev)} · آخر استخدام ${dtm(d.last)}${!d.on&&d.lby?' · قفله '+esc(d.lby):''}</span></span><button class="btn" data-dv="${esc(d.id)}" style="min-height:40px">${d.on?'اقفل الموبايل ده':'افتحه'}</button></div>`).join('')||'<p class="mut">لسه.</p>'}<p></p><button class="btn" id="mypin" style="width:100%">غيّر رقمي السري</button></details>`}
 function rUsers(){
   return `<h3>الحسابات</h3>`+S.users.map((u,k)=>`<div class="line"><span class="nm">${esc(u.n)} <span class="tag ${u.r==='admin'?'cl':''}">${u.r==='admin'?'مسؤول':'خادم'}</span>${u.on===false?' <span class="tag">موقوف</span>':''}${u.ip?' <span class="tag ok">بيأكد الإنستا باي</span>':''}</span><button class="btn" data-ue="${k}" style="min-height:40px">تعديل</button></div>`).join('')+
   `<p></p><button class="btn pri" id="ua">+ ضيف خادم أو مسؤول</button>`;
@@ -530,7 +585,7 @@ function userPane(k){
   openSheet(`<h2>${k==null?'حساب جديد':'تعديل '+esc(u.n)}</h2>
   <input class="inp" id="un" placeholder="الاسم" value="${esc(u.n)}" ${k==null?'':'readonly'}><p></p>
   <select class="inp" id="ur"><option value="servant" ${u.r==='servant'?'selected':''}>خادم: بيع وأوردرات وجرد</option><option value="admin" ${u.r==='admin'?'selected':''}>مسؤول: كل حاجة</option></select><p></p>
-  <input class="inp" id="up" type="password" inputmode="numeric" placeholder="${k==null?'رقم سري (٤ أرقام على الأقل)':'رقم سري جديد (سيبه فاضي لو مش هتغيّره)'}"><p></p>
+  <input class="inp" id="up" type="password" inputmode="numeric" placeholder="${k==null?'رقم سري (٤ أرقام للخادم، ٦ للمسؤول)':'رقم سري جديد (سيبه فاضي لو مش هتغيّره)'}"><p></p>
   ${k==null?'':`<label class="bar"><input type="checkbox" id="uo" ${u.on!==false?'checked':''} style="width:24px;height:24px"> الحساب شغال</label><p></p>`}
   ${isAdmin()&&!u.ip?`<label class="bar"><input type="checkbox" id="uip" style="width:24px;height:24px"> انقل له تأكيد الإنستا باي (هيتشال من ${esc(S.users.find(x=>x.ip)?.n||'')})</label><p></p>`:''}
   <button class="btn pri" id="us" style="width:100%">احفظ</button>`);
@@ -538,6 +593,7 @@ function userPane(k){
     if(!n){toast('اكتب الاسم',1);return}
     if(k==null&&S.users.some(x=>x.n===n)){toast('فيه حساب بنفس الاسم',1);return}
     if((k==null||pn)&&!/^\d{4,8}$/.test(pn)){toast('الرقم السري ٤ أرقام أو أكتر',1);return}
+    if($('#ur').value==='admin'&&S.api&&(k==null||pn||u.r!=='admin')&&!/^\d{6,8}$/.test(pn)){toast('المسؤول رقمه السري ٦ أرقام أو أكتر'+(k==null||pn?'':'. اكتب له رقم جديد'),1);return}
     const nu={n,r:$('#ur').value,h:pn?await pinHash(n,pn):u.h,on:k==null?true:$('#uo').checked,ip:!!u.ip||!!$('#uip')?.checked};
     if(nu.ip&&!u.ip){S.users.filter(x=>x.ip&&x.n!==n).forEach(old=>{old.ip=false;queue('user',old)})}
     if(S.users.filter(x=>x.r==='admin'&&x.on!==false&&x.n!==n).length===0&&(nu.r!=='admin'||!nu.on)){toast('لازم يفضل مسؤول واحد على الأقل',1);return}
@@ -1046,7 +1102,7 @@ function rStation(){
 async function pullSt(){
   if(!S.api||navigator.onLine===false)return;
   const tb0=tab==='sell'?topBar():'';
-  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'st=1&key='+encodeURIComponent(S.key));const j=await r.json();if(!j.ok)return;
+  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'st=1&tok='+encodeURIComponent(S.tok[S.servant]||''));const j=await r.json();if(!j.ok)return;
     const voided=new Set(S.out.filter(o=>o.type==='void').map(o=>String(o.data.id))),d=today();
     S.remote=(S.remote||[]).filter(s=>s.d!==d).concat(j.sales.filter(s=>!voided.has(String(s.id))));S.rhands=j.hands||[];if('cevt' in j)mergeCevt(j.cevt);fixNames();
     S.hands=(S.hands||[]).filter(h=>Date.now()-h.t<864e5);
@@ -1082,7 +1138,7 @@ async function readInvoice(img){
     const blob=new Blob([u8],{type:(h.match(/data:([^;]+)/)||[])[1]||'image/jpeg'});
     try{return await SMP.json(prompt,{images:[blob],modelTier:'default'})}
     catch(e){if(e&&e.code==='invalid_json'&&e.text)return grab(e.text);throw e}}
-  if(S.api){const r=await fetch(S.api,{method:'POST',body:JSON.stringify({key:S.key,by:S.servant,h:me()?.h||'',ai:{img,prompt}})});const j=await r.json();if(!j.ok)throw new Error(j.err||'ai');return j.data}
+  if(S.api){const r=await fetch(S.api,{method:'POST',body:JSON.stringify({tok:S.tok[S.servant]||'',by:S.servant,ai:{img,prompt}})});const j=await r.json();if(!j.ok)throw new Error(j.err||'ai');return j.data}
   throw new Error('no-ai')}
 async function recRead(){const r=rd;if(!r||!r.img)return;r._busy=1;recPane();
   try{const d=await readInvoice(r.img);if(rd!==r)return;
@@ -1244,8 +1300,13 @@ function rDay(){
   <details class="sec"><summary>تصدير لـ ERPNext</summary><div class="qk ex"><button class="btn" data-ex="items">الأصناف والأسعار</button><button class="btn" data-ex="stock">الجرد (رصيد افتتاحي)</button><button class="btn" data-ex="sales">مبيعات النهارده</button><button class="btn" data-ex="buy">استلام البضاعة</button><button class="btn" data-ex="dlv">أوردرات اتسلّمت النهارده</button><button class="btn" data-ex="host">الضيافة النهارده</button></div>
   <p class="mut">ملفات CSV، وأسامي الأعمدة هي أسامي الحقول في ERPNext نفسها، فالـ Data Import بيلاقيها في أي نسخة.</p></details>
   <details class="sec"><summary>بيانات التجربة</summary><p class="mut">${S.demo?'إنت شغال دلوقتي على بيانات تجربة.':'تقدر تحمّل يومين شغل تجريبيين تتفرج عليهم.'} الزرارين دول بيمسحوا كل اللي على الموبايل ده.</p><div class="row2"><button class="btn" id="dml">حمّل بيانات التجربة</button><button class="btn" id="dmx">امسح كل حاجة وابدأ من الأول</button></div></details>
-  <details class="sec"><summary>الربط بالشيت</summary><button class="btn" id="cfg" style="width:100%">إعدادات الربط بالشيت</button><p></p></details>`;
-  $('#cfg').onclick=()=>{openSheet(`<h2>الربط بالشيت</h2><p class="mut">لينك الـ Web app بتاع الشيت، والمفتاح.</p><input class="inp" id="ca" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(S.api)}"><p></p><input class="inp" id="ck" dir="ltr" placeholder="المفتاح" value="${esc(S.key)}"><p></p><button class="btn pri" id="cs" style="width:100%">احفظ واتصل</button><p class="mut">${ar(S.out.length)} عملية مستنية تترفع.</p>`);$('#cs').onclick=()=>{S.api=$('#ca').value.trim();S.key=$('#ck').value.trim();save();closeSheet();pull().then(push)}};
+  ${S.api?devsHTML():''}
+  ${LIVE?'':`<details class="sec"><summary>الربط بالشيت</summary><button class="btn" id="cfg" style="width:100%">إعدادات الربط بالشيت</button><p></p></details>`}`;
+  if($('#cfg'))$('#cfg').onclick=()=>{openSheet(`<h2>الربط بالشيت</h2><p class="mut">لينك الـ Web app بتاع الشيت.</p><input class="inp" id="ca" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(S.api)}"><p></p><button class="btn pri" id="cs" style="width:100%">احفظ واتصل</button><p class="mut">${ar(S.out.length)} عملية مستنية تترفع.</p>`);$('#cs').onclick=()=>{S.api=$('#ca').value.trim();save();closeSheet();pull().then(push)}};
+  document.querySelectorAll('[data-dv]').forEach(b=>b.onclick=()=>{const x=(S.devs||[]).find(v=>v.id===b.dataset.dv);if(!x)return;
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent=x.on?'متأكد؟ دوس تاني':'افتحه تاني؟ دوس تاني';b.classList.add('cl');return}
+    x.on=!x.on;x.lby=S.servant;queue('dev',{id:x.id,act:x.on?'open':'lock'});save();render();toast(x.on?'الموبايل اتفتح ✓':'الموبايل اتقفل ✓ ومش هيقدر يبعت حاجة')});
+  if($('#mypin'))$('#mypin').onclick=()=>newPin(false);
   $('#flt').onclick=()=>floatPane(d);
   const two=(id,f)=>{const b=$(id);b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='هيمسح كل اللي على الموبايل ده. دوس تاني';b.classList.add('cl');return}f()}};
   two('#dml',loadDemo);two('#dmx',()=>{localStorage.removeItem(KEY);location.reload()});
