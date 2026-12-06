@@ -182,7 +182,7 @@ async function push(){
 async function pull(){
   if(!S.api||navigator.onLine===false)return;
   try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'key='+encodeURIComponent(S.key));const j=await r.json();if(!j.ok)return;
-    if(j.items.length){const ph={};BASE.forEach(i=>ph[i.b]=i.i);ITEMS=j.items.map(i=>({...i,i:i.i||ph[i.b]||''}));BY={};ITEMS.forEach(i=>BY[i.b]=i);
+    if(j.items.length){const ph={};BASE.forEach(i=>ph[i.b]=i.i);ITEMS=j.items.map(i=>({...i,i:ph[i.b]||i.i||''}));BY={};ITEMS.forEach(i=>BY[i.b]=i);
       const po=new Set(S.out.filter(o=>o.type==='item').map(o=>o.data.b)),pu=new Set(S.out.filter(o=>o.type==='iupd').map(o=>o.data.b));
       S.extra=(S.extra||[]).filter(i=>po.has(i.b));S.extra.forEach(i=>{if(!BY[i.b]){ITEMS.push(i);BY[i.b]=i}});
       S.pupd=Object.fromEntries(Object.entries(S.pupd||{}).filter(([b])=>pu.has(b)));applyPupd()}
