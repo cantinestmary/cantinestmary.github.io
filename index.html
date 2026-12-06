@@ -186,8 +186,8 @@ async function pull(){
       const po=new Set(S.out.filter(o=>o.type==='item').map(o=>o.data.b)),pu=new Set(S.out.filter(o=>o.type==='iupd').map(o=>o.data.b));
       S.extra=(S.extra||[]).filter(i=>po.has(i.b));S.extra.forEach(i=>{if(!BY[i.b]){ITEMS.push(i);BY[i.b]=i}});
       S.pupd=Object.fromEntries(Object.entries(S.pupd||{}).filter(([b])=>pu.has(b)));applyPupd()}
-    if(j.recs){S.rrecs=j.recs;const pr=new Set(S.out.filter(o=>o.type==='rec').map(o=>String(o.data.id)));S.recs=(S.recs||[]).filter(r=>pr.has(String(r.id)))}
     else if(!S.seeded){BASE.forEach(i=>S.out.push({id:'item-seed-'+i.b,type:'item',data:i,by:'أول تشغيل'}));S.seeded=1;save();push()}
+    if(j.recs){S.rrecs=j.recs;const pr=new Set(S.out.filter(o=>o.type==='rec').map(o=>String(o.data.id)));S.recs=(S.recs||[]).filter(r=>pr.has(String(r.id)))}
     const pend=new Set(S.out.filter(o=>o.type==='order').map(o=>String(o.data.id)));
     S.orders=j.orders.map(o=>normOrder({...o,id:Number(o.id)})).filter(o=>!pend.has(String(o.id))).concat(S.orders.filter(o=>pend.has(String(o.id))));
     if(!S.out.some(o=>o.type==='cevt')){if(Object.keys(j.counts).length)S.counts=j.counts;if(j.countAt)S.countAt=j.countAt;if(j.countN)S.countN=j.countN;if('cevt' in j)mergeCevt(j.cevt)}
