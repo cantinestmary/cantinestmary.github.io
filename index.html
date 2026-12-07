@@ -173,7 +173,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 const KEY='kantin-proto-v1';
-const APPV='2026-12-07.0057';
+const APPV='2026-12-07.0803';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -324,9 +324,12 @@ function bindTiles(){
   document.querySelectorAll('.st [data-p]').forEach(b=>b.onclick=e=>{e.stopPropagation();add(b.dataset.p,1)});
 }
 let rsz;addEventListener('resize',()=>{clearTimeout(rsz);rsz=setTimeout(()=>{if(tab==='sell'&&!q&&!sheetOn())render()},250)});
+// خانات البحث بتترسم من جديد مع كل حرف: نرجّع اللي اتكتب بالظبط (بالمسافات) ومكان المؤشر، ومانرسمش وسط كتابة الكيبورد العربي/الياباني (composition)
+const caret=i=>({v:i.value,s:i.selectionStart,e:i.selectionEnd});
+const caretBack=(id,c)=>{const n=$('#'+id);if(!n)return;if(n.value!==c.v)n.value=c.v;n.focus();try{n.setSelectionRange(c.s,c.e)}catch(_){}};
 function bindSearch(){
   const i=$('#q');
-  i.oninput=()=>{q=i.value.trim();const p=i.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
+  i.oninput=e=>{if(e&&e.isComposing)return;const c=caret(i);q=c.v.trim();render();caretBack('q',c)};i.oncompositionend=()=>i.oninput();
   i.onkeydown=e=>{if(e.key==='Enter'){const v=digits(i.value);if(BY[v]||/^\d{8,14}$/.test(v)){q='';render();onCode(v)}}};
   $('#qx').onclick=()=>{q='';render()};
   $('#scan').onclick=()=>{camFor=tab;$('#cam').value='';$('#cam').click()};
@@ -533,7 +536,7 @@ function pinPad(n){
   document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='⌫')pin=pin.slice(0,-1);else if(k==='✓')ok();else if(pin.length<8)pin+=k;draw()});
   $('#back').onclick=login;
   // كيبورد الماك أو الموبايل كمان، بالعربي أو الإنجليزي
-  const kh=e=>{if(!$('#pd')){removeEventListener('keydown',kh);return}const k=nd(e.key);
+  const kh=e=>{if(!$('#pd')||!sheetOn()){removeEventListener('keydown',kh);return}if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;const k=nd(e.key);
     if(/^\d$/.test(k)){if(pin.length<8)pin+=k;draw()}else if(e.key==='Backspace'){pin=pin.slice(0,-1);draw()}else if(e.key==='Enter')ok();else return;e.preventDefault()};
   addEventListener('keydown',kh);
 }
@@ -875,7 +878,7 @@ function rOrders(){
   ${RQ.length?`<h3>أصناف طلبتها واتسجلت</h3>`+RQ.map(i=>`<div class="card"><b>${esc(i.n)}</b> <span class="mut">بـ ${ar(i.p)} ج${i.req.c?' · لـ '+esc(i.req.c):''}</span><div class="bar" style="margin-top:6px">${i.req.c?`<button class="btn ok" data-rqa="${esc(i.b)}">ضيفه لأوردر ${esc(i.req.c)}</button>`:'<span class="mut" style="flex:1">بقى يتباع ✓</span>'}<button class="btn" data-rqx="${esc(i.b)}">تمام</button></div></div>`).join(''):''}`+
   G.map(([st,h])=>{const L=S.orders.filter(o=>oSt(o)===st&&f(o)).sort(st==='اتسلّم'||st==='اتلغى'?(a,b)=>b.id-a.id:byDt).slice(0,st==='اتسلّم'||st==='اتلغى'?30:999);return L.length?`<h3>${h} (${ar(L.length)})</h3>`+L.map(card).join(''):''}).join('')||'<p class="mut">مفيش أوردرات لسه.</p>';
   $('#new').onclick=()=>{ord={id:Date.now(),c:'',ph:'',lines:[],pays:[],refs:[],keep:0,st:'مستني المورد',by:S.servant||'؟'};rOrderPane()};
-  const i=$('#q');i.oninput=()=>{q=i.value.trim();rOrders();const n=$('#q');n.focus()};
+  const i=$('#q');i.oninput=e=>{if(e&&e.isComposing)return;const c=caret(i);q=c.v.trim();rOrders();caretBack('q',c)};i.oncompositionend=()=>i.oninput();
   const get=id=>JSON.parse(JSON.stringify(S.orders.find(x=>x.id==id)));
   document.querySelectorAll('[data-hv]').forEach(b=>b.onclick=e=>{e.stopPropagation();ord=get(b.dataset.hv);handPane()});
   document.querySelectorAll('[data-ar]').forEach(b=>b.onclick=e=>{e.stopPropagation();ord=get(b.dataset.ar);rOrderPane()});
@@ -948,7 +951,7 @@ function rOrderPane(){
   bindPhone('oph',dupPh,r=>{o.ph=r.v||(r.n?'+'+$('#ophc').value+r.n:'');o._phbad=!r.ok;o.wu=($('#ophu')?.value||'').trim().replace(/^@/,'')});
   $('#oph').onchange=()=>{if(custKey(o)!==crK&&credit(custKey(o))>0){const f=document.activeElement?.id;rOrderPane();if(f&&f!=='oph'&&$('#'+f))$('#'+f).focus()}};
   bindDate('odt',(d,t)=>{o.dt=d;o.tm=t});$('#ont').oninput=e=>o.nt=e.target.value;
-  const oq=$('#oq');oq.oninput=()=>{o._q=oq.value.trim();rOrderPane();const n=$('#oq');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
+  const oq=$('#oq');oq.oninput=e=>{if(e&&e.isComposing)return;const c=caret(oq);o._q=c.v.trim();rOrderPane();caretBack('oq',c)};oq.oncompositionend=()=>oq.oninput();
   document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{oAdd(o,b.dataset.a);o._q='';toast('اتضاف: '+BY[b.dataset.a].n);rOrderPane()});
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const l=o.lines[+b.dataset.p];l.q++;if(l.a===l.q-1&&l.a>0)l.a++;rOrderPane()});
   document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const k=+b.dataset.m,l=o.lines[k];l.q--;l.a=Math.min(l.a,l.q);if(!l.q)o.lines.splice(k,1);rOrderPane()});
@@ -1224,7 +1227,7 @@ function recPane(){
   guard=()=>!r._busy&&(r.lines.length>0||!!r.img);
   const keep=()=>{r.sup=$('#rs').value;r.inv=$('#rinv').value;if($('#rp'))r.paid=$('#rp').value;r.payer=$('#rpy').value};
   $('#rs').oninput=keep;$('#rs').onchange=()=>{keep();const n=supNorm(r.sup);if(n!==r.sup){r.sup=n;$('#rs').value=n}$('#rsn').textContent=n&&!LV('sups').includes(n)&&!recs().some(x=>x.sup===n)?NEWSUP:''};bindDate('rdt',d=>{r.idt=d});$('#rinv').oninput=keep;if($('#rp'))$('#rp').oninput=keep;$('#rpy').onchange=()=>{keep();recPane()};
-  const rq=$('#rq');rq.oninput=()=>{keep();r._q=rq.value.trim();recPane();const n=$('#rq');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
+  const rq=$('#rq');rq.oninput=e=>{if(e&&e.isComposing)return;const c=caret(rq);keep();r._q=c.v.trim();recPane();caretBack('rq',c)};rq.oncompositionend=()=>rq.oninput();
   document.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{keep();r._q='';recAddCode(b.dataset.ra)});
   if($('#rnw'))$('#rnw').onclick=()=>{keep();r.lines.push({b:'',n:r._q,q:1,c:0,nw:1,s:''});r._q='';recPane()};
   $('#rscan').onclick=()=>{keep();camFor='rec';$('#cam').value='';$('#cam').click()};
@@ -1497,7 +1500,7 @@ if(LIVE&&'serviceWorker' in navigator){
     b.textContent='فيه نسخة جديدة من الأبلكيشن، دوس هنا';b.onclick=()=>{b.textContent='بيتحدّث…';w.postMessage('skip')};document.body.appendChild(b)};
   let reloading=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading)return;reloading=true;save();location.reload()});
   navigator.serviceWorker.register('sw.js').then(reg=>{
-    if(reg.waiting&&navigator.serviceWorker.controller)upd(reg.waiting);
+    if(!reg)return;if(reg.waiting&&navigator.serviceWorker.controller)upd(reg.waiting);
     reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)upd(w)})});
     const chk=()=>{if(navigator.onLine!==false)reg.update().catch(()=>{})};setInterval(chk,15*60000);addEventListener('online',chk);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
