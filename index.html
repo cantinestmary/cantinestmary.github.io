@@ -172,14 +172,27 @@ textarea.inp{min-height:150px;direction:rtl}
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
-const KEY='kantin-proto-v1';
-const APPV='2026-12-07.0803';
+// ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
+const ENV='live',TEST=ENV==='test';
+const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
+const APPV='2026-12-07.1220';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
 const LIVE_API='https://script.google.com/macros/s/AKfycbzcn5GGldGol7NyJZllMqrh4Mso0Y8m2-r2GX96qx7sOQPcgvhSbCH-VaFvxPz3Oqztsw/exec';
-const LIVE=location.hostname==='cantinestmary.github.io';
-if(LIVE&&!S.demo)S.api=LIVE_API;
+const TEST_API='https://script.google.com/macros/s/AKfycbwnzg9CDFEmp_37hkrU877nyhDEa-jBMuVeP28h4jsfrDd2X_dmC36e1g_vNJTaImaE/exec'+'?env=test';
+const HOSTS={live:'cantinestmary.github.io',test:'cantinestmary-test.github.io'};
+// LIVE = شغال على سيرفر بجد (الحقيقي أو التجربة). لو النسخة اتنزلت في مكان غير مكانها: تقف ومتبعتش حاجة
+const WRONGHOST=Object.values(HOSTS).includes(location.hostname)&&location.hostname!==HOSTS[ENV];
+const LIVE=!WRONGHOST&&location.hostname===HOSTS[ENV];
+if(LIVE&&!S.demo)S.api=TEST?TEST_API:LIVE_API;
+if(WRONGHOST){S.api='';document.body.innerHTML='<div style="padding:40px 20px;text-align:center;font:600 20px Cairo,sans-serif;color:#8E5025">النسخة دي اتنزلت في المكان الغلط، ومش هتبعت أي حاجة للشيت.<br><br>ماتستخدمهاش، وكلّم يوسف.</div>';throw new Error('wrong host: '+ENV)}
+// السيرفر رفض لأن النسخة والشيت مش من نفس البيئة: شريط أحمر ثابت، ومفيش حاجة بتتكتب
+function envStop(m){if($('#envstop'))return;const b=document.createElement('div');b.id='envstop';b.textContent='⛔ '+m+'. مفيش حاجة اتسجلت. كلّم يوسف.';
+  b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:200;background:#B3261E;color:#fff;text-align:center;font:700 16px Cairo,sans-serif;padding:12px';document.body.appendChild(b)}
+if(TEST){const b=document.createElement('div');b.id='envbar';b.textContent='نسخة تجربة – مش فلوس حقيقية';
+  b.style.cssText='position:sticky;top:0;z-index:100;background:#E8770E;color:#fff;text-align:center;font:700 15px Cairo,sans-serif;padding:5px 8px;letter-spacing:.2px';
+  document.body.prepend(b);document.title='تجربة – '+document.title}
 delete S.key;S.tok=S.tok||{};S.known=S.known||{};S.fail=S.fail||{};
 S.out=S.out.filter(o=>o.by!=='أول تشغيل');
 // الأخطاء: أي خطأ بيحصل على الموبايل بيتحفظ ويطلع للشيت (شيت «أخطاء») ويظهر للمسؤول
@@ -203,7 +216,7 @@ async function push(){
   const ops=S.out.filter(o=>S.tok[o.by]).slice(0,40).map(o=>({...o,tok:S.tok[o.by]}));
   const etok=S.tok[S.servant]||Object.values(S.tok)[0],errs=etok?S.errs.slice():[];
   if(!ops.length&&!errs.length){pushing=false;syncPill();return}
-  try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify(errs.length?{ops,errs,etok,dev:devName()}:{ops})});const j=await r.json();
+  try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify(errs.length?{ops,errs,etok,dev:devName()}:{ops})});const j=await r.json();if(j&&j.env){envStop(j.err);return}
     if(j.ok&&j.errs!=null){const sent=new Set(errs.map(e=>e.t+'|'+e.m));S.errs=S.errs.filter(e=>!sent.has(e.t+'|'+e.m));save()}
     if(j.ok){if(j.refused&&j.refused.length)toast('الشيت رفض '+ar(j.refused.length)+' عملية: '+j.refused[0].why,1);const d=new Set(j.done);S.out=S.out.filter(o=>!d.has(o.id));S.synced=Date.now();
       (j.tok||[]).forEach(dropTok);save();if((j.tok||[]).includes(S.servant)){toast('لازم تدخل تاني برقمك السري والنت شغال',1);login()}}
@@ -213,7 +226,7 @@ async function push(){
 async function pull(){
   if(!S.api||navigator.onLine===false)return;
   const tk=S.tok[S.servant]||Object.values(S.tok)[0]||'';
-  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'tok='+encodeURIComponent(tk));const j=await r.json();if(!j.ok)return;
+  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'tok='+encodeURIComponent(tk));const j=await r.json();if(j&&j.env){envStop(j.err);return}if(!j.ok)return;
     if(j.pub){
       // التصريح اتقفل أو مفيش تصريح: أسامي الحسابات بس
       if(j.err==='tok'){const n=Object.keys(S.tok).find(k=>S.tok[k]===tk);if(n)dropTok(n)}
@@ -529,7 +542,7 @@ function pinPad(n){
     if(navigator.onLine===false){if(!S.known[n]){bad('أول دخول على الموبايل ده لازم يبقى النت شغال');return}
       f.c++;if(f.c>=5){f.c=0;f.u=Date.now()+15*60000}S.fail[n]=f;save();bad(f.u>Date.now()?'الرقم السري غلط ٥ مرات. اتقفل ١٥ دقيقة':'');return}
     $('#pd').textContent='لحظة…';
-    try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify({login:{n,h,dev:devName()}})});const j=await r.json();
+    try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify({login:{n,h,dev:devName()}})});const j=await r.json();if(j&&j.env){envStop(j.err);return}
       if(!j.ok){bad(j.err);return}
       S.tok[n]=j.tok;S.known[n]=h;delete S.fail[n];const k=S.users.findIndex(x=>x.n===n);if(k>=0)S.users[k]=j.u;else S.users.push(j.u);save();enter(n,p,j.u.mc);pull().then(push)}
     catch(e){bad('مقدرتش أوصل للشيت. اتأكد من النت وجرّب تاني')}};
@@ -884,7 +897,7 @@ function rOrders(){
   document.querySelectorAll('[data-ar]').forEach(b=>b.onclick=e=>{e.stopPropagation();ord=get(b.dataset.ar);rOrderPane()});
   document.querySelectorAll('[data-o]').forEach(c=>c.onclick=()=>{ord=get(c.dataset.o);rOrderPane()});
   document.querySelectorAll('[data-rqx]').forEach(b=>b.onclick=()=>{S.reqSeen=(S.reqSeen||[]).concat(b.dataset.rqx);save();render()});
-  document.querySelectorAll('[data-rqa]').forEach(b=>b.onclick=()=>{const it=BY[b.dataset.rqa],k=digits(it.req.ph||'')||String(it.req.c||'').trim();S.reqSeen=(S.reqSeen||[]).concat(it.b);save();
+  document.querySelectorAll('[data-rqa]').forEach(b=>b.onclick=()=>{const it=BY[b.dataset.rqa],k=custKey({ph:it.req.ph||'',c:it.req.c||''});S.reqSeen=(S.reqSeen||[]).concat(it.b);save();
     const ex=S.orders.find(o=>custKey(o)===k&&!['اتسلّم','اتلغى'].includes(oSt(o)));
     ord=ex?get(ex.id):{id:Date.now(),c:it.req.c||'',ph:it.req.ph||'',lines:[],pays:[],refs:[],keep:0,st:'مستني المورد',by:S.servant};oAdd(ord,it.b);rOrderPane()});
 }
@@ -910,6 +923,7 @@ function rOrderPane(){
   const res=o._q?ITEMS.filter(i=>!i.pend&&match(i,o._q)).slice(0,6):[],old=S.orders.some(x=>x.id===o.id),d=today();
   const bal=oBal(o),due=oDue(o),paid=oPaid(o),cr=credit(custKey(o));
   const readyAmt=Math.max(0,o.lines.reduce((a,l)=>a+l.p*l.a,0)+(o.keep||0)-paid);
+  const oth=custKey(o)?S.orders.filter(x=>x.id!==o.id&&custKey(x)===custKey(o)&&!['اتسلّم','اتلغى'].includes(oSt(x))):[];
   const split=old&&o.lines.some(l=>dayOf(l.t)===d)&&o.lines.some(l=>dayOf(l.t)!==d);
   // كل صنف: حالة واحدة بلون (في الكانتين / لسه ماوصلش من المورد / اتسلّم)، وزرار واحد «وصل». التصليح جوه «⋯ تعديل»
   const line=(l,k)=>{const live=l.q-l.x,wt=lWait(l),rd=lReady(l),hn=l.h,many=live>1;
@@ -944,6 +958,7 @@ function rOrderPane(){
   ${o.lines.some(l=>lReady(l)>0)?`<button class="btn ok" id="ohand" style="width:100%;min-height:52px">سلّم للعميل</button><p></p>`:''}
   ${openResp(o)?`<div class="note" style="color:var(--clay)">اتسلّم من غير فلوس: ${ar(oOwe(o))} ج مسؤولية ${esc(o.resp.by)} · ${esc(o.resp.how)}${o.resp.when?' لحد '+esc(whenD(o.resp.when)):''} · ${whyTxt(o.resp)}</div>`:''}
   ${o.xdec?`<p class="mut">اللي اتلغى قبل ما ييجي: ${o.xdec.m==='sup'?'اتلغى مع المورد':'هييجي ويتباع عادي'} (${esc(o.xdec.by)}، ${new Date(o.xdec.t).toLocaleDateString('ar-EG',{day:'numeric',month:'short'})})</p>`:''}
+  ${oth.length?`<div class="note" style="color:var(--clay)">العميل ده ليه كمان ${oth.length>1?ar(oth.length)+' أوردرات مفتوحة':'أوردر مفتوح'} (${ar(oth.reduce((a,x)=>a+oDue(x),0))} ج). رسالة الواتساب هنا فيها الأوردر ده بس.</div><p></p>`:''}
   <div class="row2"><button class="btn pri" id="sv">احفظ</button>${phE164(o.ph)?`<a class="btn" id="wa" target="_blank" rel="noopener" href="${waLink(o.ph,waText(o))}" style="text-align:center">ابعت الفاتورة واتساب</a>`:`<button class="btn" id="wa">انسخ رسالة الواتساب${o.wu?' (لـ @'+esc(o.wu)+')':''}</button>`}</div>
   ${old&&(o.lines.some(l=>l.q-l.x>l.h)||bal<0)?`<button class="btn" id="ocan" style="width:100%;margin-top:8px">العميل لغى / رجّع فلوس</button>`:''}
   <textarea class="inp" id="wat" readonly style="display:none;margin-top:10px"></textarea><input type="file" accept="image/*" capture="environment" id="ofile" hidden>`);
@@ -989,7 +1004,7 @@ function rOrderPane(){
     if(isAdmin()){newItem(code);setTimeout(()=>{if($('#nn'))$('#nn').value=nm},50);return}
     reqItem(nm,code,o)};
   $('#sv').onclick=()=>{if(commit(o)){guard=null;closeSheet();render()}};
-  if(phE164(o.ph))$('#wa').onclick=()=>toast('بيفتح الواتساب…');else $('#wa').onclick=async()=>{const t=waText(o),w=$('#wat');w.value=t;w.style.display='block';try{await navigator.clipboard.writeText(t);toast(o.wu?'الرسالة اتنسخت ✓ دوّر على @'+o.wu+' في واتساب':'الرسالة اتنسخت ✓')}catch(e){w.select();toast('علّم الرسالة وانسخها')}};
+  if(phE164(o.ph))$('#wa').onclick=e=>{if(!o.lines.some(l=>l.q>l.x)){e.preventDefault();return toast('الأوردر لسه مفيهوش أصناف',1)}$('#wa').href=waLink(o.ph,waText(o));toast('بيفتح الواتساب…')};else $('#wa').onclick=async()=>{if(!o.lines.some(l=>l.q>l.x))return toast('الأوردر لسه مفيهوش أصناف',1);const t=waText(o),w=$('#wat');w.value=t;w.style.display='block';try{await navigator.clipboard.writeText(t);toast(o.wu?'الرسالة اتنسخت ✓ دوّر على @'+o.wu+' في واتساب':'الرسالة اتنسخت ✓')}catch(e){w.select();toast('علّم الرسالة وانسخها')}};
 }
 // طلب تسجيل صنف: الخادم مايضيفش صنف في أوردر. بيبعت التفاصيل للمسؤول، والمسؤول يسجله بكود وسعر، وبعدها الخادم يعمل الأوردر
 function reqItem(nm,code,o){
@@ -1129,7 +1144,7 @@ function rStation(){
 async function pullSt(){
   if(!S.api||navigator.onLine===false)return;
   const tb0=tab==='sell'?topBar():'';
-  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'st=1&tok='+encodeURIComponent(S.tok[S.servant]||''));const j=await r.json();if(!j.ok)return;
+  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'st=1&tok='+encodeURIComponent(S.tok[S.servant]||''));const j=await r.json();if(j&&j.env){envStop(j.err);return}if(!j.ok)return;
     const voided=new Set(S.out.filter(o=>o.type==='void').map(o=>String(o.data.id))),d=today();
     S.remote=(S.remote||[]).filter(s=>s.d!==d).concat(j.sales.filter(s=>!voided.has(String(s.id))));S.rhands=j.hands||[];if('cevt' in j)mergeCevt(j.cevt);fixNames();
     S.hands=(S.hands||[]).filter(h=>Date.now()-h.t<864e5);
@@ -1165,7 +1180,7 @@ async function readInvoice(img){
     const blob=new Blob([u8],{type:(h.match(/data:([^;]+)/)||[])[1]||'image/jpeg'});
     try{return await SMP.json(prompt,{images:[blob],modelTier:'default'})}
     catch(e){if(e&&e.code==='invalid_json'&&e.text)return grab(e.text);throw e}}
-  if(S.api){const r=await fetch(S.api,{method:'POST',body:JSON.stringify({tok:S.tok[S.servant]||'',by:S.servant,ai:{img,prompt}})});const j=await r.json();if(!j.ok)throw new Error(j.err||'ai');return j.data}
+  if(S.api){const r=await fetch(S.api,{method:'POST',body:JSON.stringify({tok:S.tok[S.servant]||'',by:S.servant,ai:{img,prompt}})});const j=await r.json();if(j&&j.env){envStop(j.err);return}if(!j.ok)throw new Error(j.err||'ai');return j.data}
   throw new Error('no-ai')}
 async function recRead(){const r=rd;if(!r||!r.img)return;r._busy=1;recPane();
   try{const d=await readInvoice(r.img);if(rd!==r)return;
@@ -1422,6 +1437,8 @@ function closeWarnings(){const W=[],H=hands(),L=dayList(),PI=pendInsta();
   return W}
 // واتساب: لينك wa.me، بالرقم لو موجود (موبايل مصري 01… بيبقى 201…)
 function waLink(ph,text){const e=phE164(ph);ph=e?e.slice(1):'';return 'https://wa.me/'+(ph||'')+'?text='+encodeURIComponent(text)}
+// ملخص اليوم بيتكتب وقت الدوسة، مش وقت ما الشاشة اترسمت (عشان البيعات اللي جت بعد كده من موبايلات تانية)
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#wsum');if(a)a.href=waLink('',daySummary())},true);
 // ملخص آخر اليوم: من غير إيموجي، سطر لكل حاجة
 function daySummary(){const L=dayList(),sum=f=>L.filter(f).reduce((a,s)=>a+s.tot,0),H=hands(),c=(S.closes||[]).filter(x=>x.d===today()).slice(-1)[0];
   const it={};L.forEach(s=>s.items.forEach(i=>{if(!String(i.b).startsWith('order-'))it[i.n]=(it[i.n]||0)+i.q}));
