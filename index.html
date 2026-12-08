@@ -182,7 +182,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-08.0357';
+const APPV='2026-12-08.1226';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -281,6 +281,8 @@ async function pull2(){
     S.orders.forEach(o=>{if(!pend.has(String(o.id)))OB[o.id]=JSON.stringify(o)});
     if(j.locks)setLocks(j.locks,j.at);oView();
     if(!S.out.some(o=>o.type==='cevt')){if(Object.keys(j.counts).length)S.counts=j.counts;if(j.countAt)S.countAt=j.countAt;if(j.countN)S.countN=j.countN;if('cevt' in j)mergeCevt(j.cevt)}
+    // جولة ٧: المبيع من آخر جرد لحد أول النهارده (من السيرفر)، والوصفات
+    if(j.sold){S.sold=j.sold;S.soldFrom=j.soldFrom||0;S.soldDay=j.soldDay||0}if(j.recipes&&!S.out.some(o=>o.type==='recipe'))S.rcp=j.recipes;
     if(j.floats){const pf=new Set(S.out.filter(o=>o.type==='float').map(o=>o.data.t));S.floats=j.floats.concat((S.floats||[]).filter(f=>pf.has(f.t)))}
     if(j.hands)S.rhands=j.hands;
     if(j.lists){const pl=new Set(S.out.filter(o=>o.type==='lists').map(o=>o.data.k));S.lists=Object.assign({},...Object.entries(j.lists).filter(([k])=>!pl.has(k)).map(([k,v])=>({[k]:v})),Object.fromEntries(Object.entries(S.lists||{}).filter(([k])=>pl.has(k))))}
@@ -301,7 +303,16 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+
 const tm=ts=>new Date(ts).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
 const sold=b=>S.sales.reduce((a,s)=>a+(s.items.find(i=>i.b===b)?.q||0),0);
 const recIn=(b,ok)=>recs().filter(r=>ok?(r.st==='ok'&&(r.okT||0)>=(S.countAt||0)):r.st==='wait').reduce((a,r)=>a+r.lines.filter(l=>l.b===b).reduce((x,l)=>x+l.q,0),0);
-const stock=b=>S.counts[b]==null?null:S.counts[b]+recIn(b,1)-S.sales.filter(s=>s.t>=(S.countAt||0)).reduce((a,s)=>a+(s.items.find(i=>i.b===b)?.q||0),0);
+// جولة ٧ بند ١: الموجود = الجرد + الاستلام − المبيع. المبيع لحد أول النهارده من السيرفر (كل البيعات من آخر جرد)،
+// وبيعات النهارده من الموبايل (فيها اللي لسه ماترفعش). لو الجرد اتغيّر بعد آخر سحب، الموبايل بيحسب من عنده بس
+const RAWSEC='خامات',isRaw=i=>i&&i.s===RAWSEC,RCP=()=>S.rcp||{};
+const usedBy=b=>{const U=[];Object.entries(RCP()).forEach(([d,L])=>L.forEach(x=>{if(x.r===b)U.push({d,m:x.m||1,y:x.y||1})}));return U};
+const soldLocal=(b,from)=>{const U=usedBy(b);return allSales().filter(s=>s.t>=from).reduce((a,s)=>a+(s.items||[]).reduce((x,i)=>x+(i.b===b?(+i.q||0):0)+U.reduce((y,u)=>y+(i.b===u.d?(+i.q||0)*u.m/u.y:0),0),0),0)};
+const rawSt=b=>{if(S.counts[b]==null)return null;const ok=S.sold&&S.soldFrom===(S.countAt||0)&&S.soldDay>(S.countAt||0),from=ok?S.soldDay:(S.countAt||0);
+  return Math.round((S.counts[b]+recIn(b,1)-(ok?(S.sold[b]||0):0)-soldLocal(b,from))*1e6)/1e6};
+// المشروب اللي ليه وصفة: الموجود = أقل عدد كوبايات تطلع من خاماته
+const stock=b=>{const L=RCP()[b];if(L&&L.length){let m=Infinity;for(const x of L){const r=rawSt(x.r);if(r==null)return null;m=Math.min(m,Math.floor(r*(x.y||1)/(x.m||1)+1e-9))}return m}return rawSt(b)};
+const cupsOf=b=>{const U=usedBy(b),r=rawSt(b);return U.length&&r!=null?Math.floor(r*Math.max(...U.map(u=>u.y))+1e-9):null};
 // جولة ٦: البحث في كل الأبلكيشن (البيع، الأوردر، الاستلام، الجرد، مستني سعر) بيلاقي بالعربي والإنجليزي والماركة والباركود (أسامي Open Food Facts أغلبها إنجليزي)
 const PSYN=[['مية','ميه','مياه','water','aqua'],['عصير','juice'],['لبن','حليب','milk'],['زبادي','يوجرت','yogurt','yoghurt','yoguart'],['جبنه','جبن','cheese'],['شوكولاته','شيكولاته','شوكولا','chocolate','choco'],['بسكويت','كوكيز','biscuit','cookie'],['كيك','كيكه','cake'],['شيبسي','chips','chipsy','crisps'],['بيبسي','pepsi'],['كولا','كوكاكولا','cola','coca'],['مولتو','molto'],['بيك رولز','بيك','bake'],['كرواسون','croissant','crosaint'],['جهينه','juhayna'],['دومتي','domty'],['اديتا','ايديتا','edita'],['ليمون','lemon'],['فراوله','strawberry'],['مانجو','mango'],['شاي','tea'],['قهوه','نسكافيه','coffee','nescafe'],['صودا','soda'],['ريد بول','redbull'],['سفن اب','7up'],['ميرندا','mirinda'],['شويبس','schweppes'],['كادبوري','cadbury'],['جالاكسي','galaxy','galcxy'],['كيت كات','kitkat'],['دوريتوس','doritos'],['ابو عوف','abu auf'],['المراعي','almarai'],['نستله','نسله','نيسله','نستلة','nestle'],['بركه','baraka'],['دساني','dasani'],['حياه','hayat'],['تايجر','tiger'],['هوهوز','hohos'],['تويكس','twix'],['سنيكرز','snickers'],['مارس','mars'],['بونتي','bounty'],['ماكفيتيز','mcvitie'],['اولكر','ulker'],['لامار','lamar'],['بيتي','beyti'],['زيت','oil'],['تونه','tuna'],['ايس كريم','ice cream'],['كريمه','cream'],['فول سوداني','peanut'],['بندق','hazelnut'],['فانيليا','vanilla'],['كراميل','caramel'],['برتقال','orange'],['تفاح','apple'],['جوافه','guava'],['رمان','pomegranate'],['شيكولاته بيضا','white chocolate']];
 const pn=s=>String(s??'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[’'\-–]/g,' ');
@@ -350,10 +361,10 @@ function fitGrid(){
   return {cols,rows,per:cols*rows,H,th};
 }
 function rSell(){
-  const SI=ITEMS.filter(i=>!i.pend),secs=[...new Set(SI.map(i=>i.s))];
+  const SI=ITEMS.filter(i=>!i.pend&&!isRaw(i)),secs=[...new Set(SI.map(i=>i.s))];
   const groups=[{k:'',t:'الأكتر بيعاً',L:SI.filter(i=>FAV.includes(i.s))}].concat(secs.map(s=>({k:s,t:s,L:SI.filter(i=>i.s===s)})));
   if(q){
-    $('#main').innerHTML=searchBar('دوّر باسم الصنف أو الباركود')+topBar()+`<div class="sgrid" style="margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(112px,1fr))">${ITEMS.filter(i=>!i.pend&&match(i,q)).map(stile).join('')||`<p class="mut" style="grid-column:1/-1;font-size:17px">مفيش صنف بالاسم ده.</p>`}</div>${ITEMS.some(i=>!i.pend&&match(i,q))?'':`<button class="btn" id="snew" style="width:100%;margin-top:10px;min-height:52px">+ «${esc(q)}» ${isAdmin()?'سجّله صنف جديد':'مش متسجل؟ اطلب تسجيله من المسؤول'}</button>`}`;
+    $('#main').innerHTML=searchBar('دوّر باسم الصنف أو الباركود')+topBar()+`<div class="sgrid" style="margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(112px,1fr))">${ITEMS.filter(i=>!i.pend&&!isRaw(i)&&match(i,q)).map(stile).join('')||`<p class="mut" style="grid-column:1/-1;font-size:17px">مفيش صنف بالاسم ده.</p>`}</div>${ITEMS.some(i=>!i.pend&&!isRaw(i)&&match(i,q))?'':`<button class="btn" id="snew" style="width:100%;margin-top:10px;min-height:52px">+ «${esc(q)}» ${isAdmin()?'سجّله صنف جديد':'مش متسجل؟ اطلب تسجيله من المسؤول'}</button>`}`;
     bindSearch();bindTop();bindTiles();
     // صنف جديد من غير سكان (جولة ٤): باركود مكتوب بالأرقام، أو اسم
     if($('#snew'))$('#snew').onclick=()=>{const d=digits(q),bc=/^\d{8,14}$/.test(d)&&!BY[d]?d:'',nm=bc?'':q.trim();newItem(bc||'R'+Date.now());if(nm)setTimeout(()=>{if($('#nn'))$('#nn').value=nm},50)};
@@ -410,9 +421,14 @@ function newItem(code){
     if(ITEMS.some(i=>i.n===n)){toast('فيه صنف بنفس الاسم بالظبط، ميّزه بالحجم أو المورد',1);return}
     const it={b:code,s:$('#ns').value,n,p,c,i:'',x:1};S.extra=(S.extra||[]).concat(it);save();queue('item',it);ITEMS.push(it);BY[code]=it;closeSheet();onCode(code)};
 }
-function add(b,n=1){try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}cart[b]=(cart[b]||0)+n;if(cart[b]<=0)delete cart[b];if(tab==='sell')render();else rTill()}
+// جولة ٧ بند ٣: المخزون بيقول الصنف خلص → أول دوسة تنبيه، التانية تضيف (يمكن الجرد غلط أو البضاعة وصلت ومااتسجلتش)
+let OOK={};
+function add(b,n=1){if(n>0&&BY[b]&&!OOK[b]){const st=stock(b);if(st!=null&&(cart[b]||0)+n>st){OOK[b]=1;toast(BY[b].n+': المخزون بيقول '+(st>0?'فاضل '+ar(st)+' بس':'إنه خلص')+'. لو موجود قدامك دوس تاني',1,4000);return}}
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}cart[b]=(cart[b]||0)+n;if(cart[b]<=0)delete cart[b];if(tab==='sell')render();else rTill()}
 const it0=b=>BY[b]?BY[b].n:b;
-function onCode(b){
+// جولة ٧ بند ٩: UPC-A (١٢ رقم) = EAN-13 بصفر في الأول. الآيفون بيقرا ١٣ والأندرويد ١٢
+const normCode=b=>{b=String(b).trim();if(BY[b])return b;if(/^\d{12}$/.test(b))return BY['0'+b]?'0'+b:'0'+b;if(/^0\d{12}$/.test(b)&&BY[b.slice(1)])return b.slice(1);return b};
+function onCode(b){b=normCode(b);
   if(camFor==='pend'){camFor=tab;if(sheetOn()&&$('#pq')){pendPane(b);if(!BY[b]?.pend)toast(BY[b]?BY[b].n+': ده متسعّر خلاص':'الباركود ده مش متسجل خالص',1)}return}
   if(camFor==='rec'&&rd){recAddCode(b);return}
   if(tab==='count'&&cOpen()){const it=BY[b],E=cOpen();if(!it)return toast('الباركود ده مش متسجل',1);
@@ -532,6 +548,7 @@ function payPane(){
     if(k==='svc')Object.assign(sale,{k:'svc',pct:svcPct});
     if(k==='host')Object.assign(sale,{k:'host',m:'host',val:sale.tot,cost,tot:0,why:w.why,note:w.note});
     if(img)sale.img=img;
+    {const oos=items.filter(i=>{const st=stock(i.b);return st!=null&&i.q>st}).map(i=>i.n);if(oos.length)sale.oos=oos}OOK={};
     S.sales.push(sale);save();queue('sale',sale);
     // العميل اللي إنت بتخدمه من الطابور: دوره خلص مع البيعة
     const qm=qMine()[0];if(qm){qAct(qm,'done');queue('q',{id:qm.id,act:'done',ref:'بيعة '+(sale.no||sale.id)})}
@@ -613,10 +630,15 @@ function enter(n,pin,mc){
 function afterLogin(){if(isAdmin()){S.station='';tab='day';lastWait=-1;save();render();scrollTo(0,0)}else chooseMode()}
 // تغيير الرقم السري: أي حد لرقمه هو. المسؤول ٦ أرقام على الأقل، والخادم ٤.
 // لازم يتغيّر أول ما الشخص يدخل لو المسؤول هو اللي عمله (عشان محدش يعرف رقم حد)
+// جولة ٧ بند ٧: الأرقام السهلة مرفوضة (متكرر، متسلسل، سنة، أشهر الأرقام)
+const COMMON_PINS=['1212','1122','6969','2580','0852','1004','2000','1231','1010','2020','2121','4545','7777','5683','0007','1123','123123','112233','121212','159753','147258','789456','102030','696969','123321','111222','520520','147852','131313'];
+function weakPin(a){if(/^(\d)\1+$/.test(a))return 'كل الأرقام زي بعض';const d=[...a].map(Number),st=d.slice(1).map((x,k)=>(x-d[k]+10)%10);
+  if(st.every(x=>x===1)||st.every(x=>x===9))return 'أرقام ورا بعض';if(a.length===4&&+a>=1940&&+a<=2030)return 'شكلها سنة';
+  if(a.length===6&&/^(\d\d)\1\1$/.test(a))return 'متكررة';if(COMMON_PINS.includes(a))return 'من أشهر الأرقام';return ''}
 function newPin(must,mc){const u=me(),ad=u.r==='admin',mn=ad?6:4;
   openSheet(`<h2>${!must?'غيّر رقمك السري':mc?'اختار رقمك السري':'رقمك السري لازم يبقى ٦ أرقام'}</h2><p class="mut">${mc?'الرقم ده اتعمل لك، فاختار رقم جديد محدش يعرفه غيرك. ':''}${ad?'المسؤول بيقدر يعمل كل حاجة، فرقمه السري ٦ أرقام أو أكتر.':'٤ أرقام أو أكتر.'}</p><input class="inp" id="np1" type="password" inputmode="numeric" placeholder="الرقم الجديد (${ad?'٦':'٤'} أرقام أو أكتر)"><p></p><input class="inp" id="np2" type="password" inputmode="numeric" placeholder="اكتبه تاني"><p></p><button class="btn pri" id="nps" style="width:100%">احفظ</button>`,must);
   $('#nps').onclick=async()=>{const a=digits($('#np1').value),b=digits($('#np2').value);
-    if(!new RegExp('^\\d{'+mn+',8}$').test(a)){toast((ad?'٦':'٤')+' أرقام أو أكتر، أرقام بس',1);return}if(a!==b){toast('الرقمين مش زي بعض',1);return}
+    if(!new RegExp('^\\d{'+mn+',8}$').test(a)){toast((ad?'٦':'٤')+' أرقام أو أكتر، أرقام بس',1);return}if(a!==b){toast('الرقمين مش زي بعض',1);return}{const w=weakPin(a);if(w){toast('الرقم ده سهل يتخمّن ('+w+'). اختار رقم تاني',1);return}}
     const h=await pinHash(u.n,a);S.known[u.n]=h;queue('user',{n:u.n,h,self:1});closeSheet(true);toast('اتغيّر ✓');if(must)afterLogin()}}
 function login(){
   S.servant='';save();render();
@@ -705,7 +727,7 @@ $('#note').onclick=()=>{if(!S.servant)return toast('ادخل باسمك الأو
   setTimeout(()=>$('#ntx')?.focus(),200);
   $('#nts').onclick=()=>{if(rec&&rec.state==='recording')return toast('وقّف التسجيل الأول',1);const m=$('#ntx').value.trim();if(!m&&!aud)return toast('اكتب الملاحظة أو سجّلها الأول',1);
     if(aud&&aud.length>1500000)return toast('التسجيل كبير أوي، سجّل أقصر',1);if(aud&&(S.out||[]).some(o=>o.type==='note'&&o.data&&o.data.aud))return toast('فيه فويس قبله لسه مااتبعتش. استنى النت يرجع وابعت بعده',1);
-    queue('note',Object.assign({m,tab:where,v:APPV,dev:devName(),t:Date.now()},aud?{aud}:{}));closeSheet(true);toast('وصلت ✓ شكراً')}};
+    queue('note',Object.assign({m,tab:where,v:APPV,dev:devName(),t:Date.now()},aud?{aud}:{}));closeSheet(true);toast('وصلت ✓ شكراً');if(isAdmin()&&S.api)setTimeout(()=>push().then(()=>setTimeout(pull,1500)).catch(()=>{}),300)}};
 const touch=()=>{if(S.servant){S.seen=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}};
 addEventListener('pointerdown',touch);
 setInterval(()=>{if(tab==='st'&&document.visibilityState==='visible')touch();if(S.servant&&Date.now()-(S.seen||0)>lockMin()*60000){const m=lockMin(),n=S.servant;closeSheet(true);login();if(S.users.some(u=>u.n===n&&u.on!==false))pinPad(n);toast('اتقفل لوحده بعد '+ar(m)+' دقايق من غير استخدام')}},30000);
@@ -757,7 +779,7 @@ function errsHTML(){const E=S.aerrs||[],B=S.bak,old=!B||Date.now()-B.t>36*36e5;
   <p class="mut">${B?'آخر نسخة احتياطية من الشيت: '+dtm(B.t)+(B.n?' · عندنا '+ar(B.n)+' نسخة':'')+(B.err?' · آخر محاولة فشلت: '+esc(B.err):''):'النسخة الاحتياطية الأوتوماتيك لسه ماتشغلتش.'}</p>
   <p class="mut">نسخة الأبلكيشن على الموبايل ده: ${esc(APPV)}</p></details>`}
 function rUsers(){
-  return `<h3>الحسابات</h3>`+S.users.map((u,k)=>`<div class="line"><span class="nm">${esc(u.n)} <span class="tag ${u.r==='admin'?'cl':''}">${LVN[lvOf(u)]}</span>${u.dev?' <span class="tag">مطوّر</span>':''}${u.on===false?' <span class="tag">موقوف</span>':''}${u.ip?' <span class="tag ok">بيأكد الإنستا باي</span>':''}</span><button class="btn" data-ue="${k}" style="min-height:40px">تعديل</button></div>`).join('')+
+  return `<h3>الحسابات</h3>`+S.users.map((u,k)=>`<div class="line"><span class="nm">${esc(u.n)} <span class="tag ${u.r==='admin'?'cl':''}">${LVN[lvOf(u)]}</span>${u.dev?' <span class="tag">مطوّر</span>':''}${u.on===false?' <span class="tag">موقوف</span>':''}${u.lk?' <span class="tag" style="color:var(--clay)">🔒 مقفول</span>':''}${u.ip?' <span class="tag ok">بيأكد الإنستا باي</span>':''}</span><button class="btn" data-ue="${k}" style="min-height:40px">تعديل</button></div>`).join('')+
   `<p></p><button class="btn pri" id="ua">+ ضيف خادم أو مسؤول</button>`;
 }
 function userPane(k){
@@ -768,6 +790,7 @@ function userPane(k){
   <select class="inp" id="ug"><option value="m" ${u.g!=='f'?'selected':''}>ولد</option><option value="f" ${u.g==='f'?'selected':''}>بنت</option></select><p></p>
   <input class="inp" id="up" type="password" inputmode="numeric" placeholder="${k==null?'رقم سري (٤ أرقام للخادم، ٦ للمسؤول)':'رقم سري جديد (سيبه فاضي لو مش هتغيّره)'}"><p></p>
   ${k==null?'':`<label class="bar"><input type="checkbox" id="uo" ${u.on!==false?'checked':''} style="width:24px;height:24px"> الحساب شغال</label><p></p>`}
+  ${u.lk?`<div class="note" style="color:var(--clay)">🔒 الحساب ${u.lk==='hard'?'مقفول لحد ما مسؤول يفتحه (اتقفل ٣ مرات ورا بعض بسبب أرقام غلط). اتأكد مع '+esc(u.n)+' إنه هو اللي كان بيجرّب.':'مقفول لحد '+tm(u.lk)+' بسبب أرقام غلط.'}</div><label class="bar"><input type="checkbox" id="uul" style="width:24px;height:24px"> افتح الحساب</label><p></p>`:''}
   ${isAdmin()&&!u.ip?`<label class="bar"><input type="checkbox" id="uip" style="width:24px;height:24px"> انقل له تأكيد الإنستا باي (هيتشال من ${esc(S.users.find(x=>x.ip)?.n||'')})</label><p></p>`:''}
   <button class="btn pri" id="us" style="width:100%">احفظ</button>`);
   $('#us').onclick=async()=>{const n=$('#un').value.trim(),pn=digits($('#up').value);
@@ -775,30 +798,58 @@ function userPane(k){
     if(k==null&&S.users.some(x=>x.n===n)){toast('فيه حساب بنفس الاسم',1);return}
     if((k==null||pn)&&!/^\d{4,8}$/.test(pn)){toast('الرقم السري ٤ أرقام أو أكتر',1);return}
     if($('#ur').value!=='servant'&&S.api&&(k==null||pn||u.r!=='admin')&&!/^\d{6,8}$/.test(pn)){toast('المسؤول رقمه السري ٦ أرقام أو أكتر'+(k==null||pn?'':'. اكتب له رقم جديد'),1);return}
-    const L=$('#ur').value,nu={n,r:L==='servant'?'servant':'admin',lv:L,g:$('#ug').value,dev:!!u.dev,h:pn?await pinHash(n,pn):u.h,on:k==null?true:$('#uo').checked,ip:!!u.ip||!!$('#uip')?.checked};
+    const L=$('#ur').value,nu={n,r:L==='servant'?'servant':'admin',lv:L,g:$('#ug').value,dev:!!u.dev,h:pn?await pinHash(n,pn):u.h,on:k==null?true:$('#uo').checked,ip:!!u.ip||!!$('#uip')?.checked};if($('#uul')?.checked||(pn&&u.lk))nu.unlock=1;
     if(nu.ip&&!u.ip){S.users.filter(x=>x.ip&&x.n!==n).forEach(old=>{old.ip=false;queue('user',old)})}
     if(S.users.filter(x=>lvOf(x)==='super'&&x.on!==false&&x.n!==n).length===0&&(nu.lv!=='super'||!nu.on)){toast('لازم يفضل مسؤول رئيسي واحد على الأقل',1);return}
     k==null?S.users.push(nu):S.users[k]=nu;save();queue('user',nu);closeSheet();render();toast('اتحفظ ✓')};
 }
 
 
+// جولة ٧ بند ٤: الخامات ووصفات المشاريب (للمسؤول الرئيسي). الوصفة بعدد الكوبايات من العبوة، مش بالجرام
+function rcpPane(){const R=JSON.parse(JSON.stringify(RCP())),raws=ITEMS.filter(isRaw),drinks=ITEMS.filter(i=>!isRaw(i)&&!i.pend&&(i.s==='مشاريب سخنة'||R[i.b]));
+  const rawOpts=v=>raws.map(r=>`<option value="${esc(r.b)}" ${r.b===v?'selected':''}>${esc(r.n)}</option>`).join('');
+  const draw=()=>{openSheet(`<h2>الخامات ووصفات المشاريب</h2><p class="mut">كل مشروب بيسحب من خامة. اكتب العبوة بتعمل كام كوباية، والمشروب بيسحب كام (الدوبل ٢). الأرقام دي مبدئية، عدّلها من الجرد: لو فضل نص كيلو بن، اكتب في الجرد ٠٫٥.</p>
+    <h3>الخامات (${ar(raws.length)})</h3>${raws.map(r=>{const st=rawSt(r.b),c=cupsOf(r.b);return `<div class="line"><span class="nm">${esc(r.n)}</span><b class="${isLow(r,st)?'low':''}">${st==null?'<span class="mut" style="font-size:14px">مش متعدّة</span>':ar(Math.round(st*100)/100)+(c!=null?' · ≈ '+ar(Math.max(0,c))+' كوباية':'')}</b></div>`}).join('')||'<p class="mut">مفيش خامات لسه.</p>'}
+    <button class="btn" id="rwnew" style="width:100%;margin:8px 0">➕ خامة جديدة</button>
+    <h3>الوصفات</h3>${drinks.map(d=>`<details class="sec"><summary>${esc(d.n)} <span class="mut">${(R[d.b]||[]).length?(R[d.b]).map(x=>esc(BY[x.r]?.n||x.r)+(x.m>1?' ×'+ar(x.m):'')).join(' + '):'من غير وصفة'}</span></summary>
+      ${(R[d.b]||[]).map((x,k)=>`<div class="row2" style="align-items:center;margin:6px 0"><select class="inp" data-rr="${d.b}|${k}">${rawOpts(x.r)}</select><button class="btn" data-rx="${d.b}|${k}">✕</button></div>
+      <div class="row2"><label class="mut">العبوة بتعمل كام كوباية<input class="inp" data-ry="${d.b}|${k}" inputmode="decimal" value="${x.y}" style="text-align:center"></label><label class="mut">المشروب بيسحب كام<input class="inp" data-rm="${d.b}|${k}" inputmode="decimal" value="${x.m||1}" style="text-align:center"></label></div>`).join('')}
+      <div class="row2" style="margin-top:6px">${raws.length?`<button class="btn" data-ra="${d.b}">➕ خامة للمشروب ده</button>`:''}<button class="btn pri" data-rs="${d.b}">احفظ</button></div></details>`).join('')}`);
+    const at=v=>{const [b,k]=v.split('|');return R[b][+k]};
+    document.querySelectorAll('[data-rr]').forEach(e=>e.onchange=()=>at(e.dataset.rr).r=e.value);
+    document.querySelectorAll('[data-ry]').forEach(e=>e.onchange=()=>at(e.dataset.ry).y=toNum(e.value));
+    document.querySelectorAll('[data-rm]').forEach(e=>e.onchange=()=>at(e.dataset.rm).m=toNum(e.value));
+    document.querySelectorAll('[data-rx]').forEach(e=>e.onclick=()=>{const [b,k]=e.dataset.rx.split('|');R[b].splice(+k,1);draw();document.querySelector(`[data-rs="${CSS.escape(b)}"]`)?.closest('details')?.setAttribute('open','')});
+    document.querySelectorAll('[data-ra]').forEach(e=>e.onclick=()=>{const b=e.dataset.ra;(R[b]=R[b]||[]).push({r:raws[0].b,y:1,m:1});draw();document.querySelector(`[data-rs="${CSS.escape(b)}"]`)?.closest('details')?.setAttribute('open','')});
+    document.querySelectorAll('[data-rs]').forEach(e=>e.onclick=()=>{const b=e.dataset.rs,L=(R[b]||[]).filter(x=>x.r);if(L.some(x=>!(x.y>0)||!(x.m>0)))return toast('الأرقام لازم تبقى أكبر من صفر',1);
+      S.rcp=S.rcp||{};if(L.length)S.rcp[b]=L.map(x=>({r:x.r,y:+x.y,m:+x.m||1}));else delete S.rcp[b];save();queue('recipe',{b,L:S.rcp[b]||[]});toast('الوصفة اتحفظت ✓');draw()});
+    $('#rwnew').onclick=()=>{openSheet(`<h2>خامة جديدة</h2><p class="mut">الخامة مابتتباعش، بس ليها مخزون. اكتب اسمها بالعبوة اللي بتتشترى بيها، مثلاً «سكر – كيلو» أو «أكواب ورق – ربطة ٥٠».</p><input class="inp" id="rwn" placeholder="اسم الخامة بالعبوة"><p></p><input class="inp" id="rwc" inputmode="decimal" dir="ltr" style="text-align:center" placeholder="سعر العبوة (لو معروف)"><p></p><button class="btn pri" id="rwok" style="width:100%">سجّل الخامة</button>`);$('#rwn').focus();
+      $('#rwok').onclick=()=>{const n=$('#rwn').value.trim(),c=toNum($('#rwc').value);if(!n)return toast('اكتب اسم الخامة',1);if(ITEMS.some(i=>i.n===n))return toast('فيه صنف بنفس الاسم',1);
+        const b=nextRawCode(),it={b,s:RAWSEC,n,p:0,c:c>0?c:0,i:'',x:1};S.extra=(S.extra||[]).concat(it);save();queue('item',it);ITEMS.push(it);BY[b]=it;toast('الخامة اتسجلت ✓');draw()}};
+  };draw()}
+// كود الخامة: 2013 + رقم + check digit (EAN-13)
+function nextRawCode(){let n=ITEMS.filter(i=>/^2013/.test(i.b)).reduce((a,i)=>Math.max(a,+i.b.slice(4,12)||0),0)+1;const s='2013'+String(n).padStart(8,'0'),d=[...s].map(Number);return s+((10-d.reduce((a,x,k)=>a+x*(k%2?3:1),0)%10)%10)}
 // المخزون: الموجود من كل صنف، والقرّب يخلص فوق. الجرد وضع لوحده
-const LOW=3;
+const LOW=3,RAWLOW=15;
+// الخامة بتقرّب تخلص لما الكوبايات اللي فاضلة ١٥ أو أقل
+const isLow=(i,st)=>st!=null&&(isRaw(i)&&cupsOf(i.b)!=null?cupsOf(i.b)<=RAWLOW:st<=LOW);
+const stTxt=(i,st)=>{if(st==null)return '';if(!isRaw(i))return ar(st);const c=cupsOf(i.b);return ar(Math.round(st*100)/100)+(c!=null?' <span class="mut" style="font-size:14px">≈ '+ar(Math.max(0,c))+' كوباية</span>':'')};
 function rCount(){
   if(cOpen())return rCevt();
   const mine=recs().filter(r=>isAdmin()||r.by===S.servant||r.payer===S.servant).sort((a,b)=>b.t-a.t).slice(0,5);
   const list=ITEMS.filter(i=>!i.pend&&match(i,q)).map(i=>({i,st:stock(i.b),pw:recIn(i.b,0)}));
-  const low=list.filter(x=>x.st!=null&&x.st<=LOW).sort((a,b)=>a.st-b.st),known=list.filter(x=>x.st!=null&&x.st>LOW),unk=list.filter(x=>x.st==null);
-  const row=x=>`<div class="line"><span class="nm">${esc(x.i.n)}<br><span class="mut">${esc(x.i.s)}${x.pw?' · <b class="low">+'+ar(x.pw)+' مستني موافقة</b>':''}</span></span><b class="${x.st!=null&&x.st<=LOW?'low':''}" style="font-size:20px">${x.st==null?'<span class="mut" style="font-size:14px">مش متعدّ</span>':ar(x.st)}</b></div>`;
+  const low=list.filter(x=>isLow(x.i,x.st)).sort((a,b)=>a.st-b.st),known=list.filter(x=>x.st!=null&&!isLow(x.i,x.st)),unk=list.filter(x=>x.st==null);
+  const row=x=>`<div class="line"><span class="nm">${esc(x.i.n)}<br><span class="mut">${esc(x.i.s)}${x.pw?' · <b class="low">+'+ar(x.pw)+' مستني موافقة</b>':''}</span></span><b class="${isLow(x.i,x.st)?'low':''}" style="font-size:20px">${x.st==null?'<span class="mut" style="font-size:14px">مش متعدّ</span>':stTxt(x.i,x.st)}</b></div>`;
   $('#main').innerHTML=`<button class="btn pri" id="rnew" style="width:100%;min-height:56px;font-size:18px">+ استلام بضاعة من مورد</button>
   ${mine.length?`<details class="sec" ${mine.some(r=>r.st==='wait')?'open':''}><summary>${isAdmin()?'آخر الاستلامات':'استلاماتك'} (${ar(mine.length)})</summary>${mine.map(recCard).join('')}</details>`:''}
   ${searchBar('دوّر على صنف')}
   ${low.length?`<h3 class="low">قرّب يخلص (${ar(low.length)})</h3>`+low.map(row).join(''):''}
   ${known.length?`<h3>موجود</h3>`+known.map(row).join(''):''}
   ${unk.length?`<details class="sec" ${known.length||low.length?'':'open'}><summary>مش متعدّين (${ar(unk.length)})</summary>${unk.map(row).join('')}</details>`:''}
-  <p></p>${isAdmin()?'<button class="btn" id="cstart" style="width:100%;min-height:52px">📋 ابدأ جرد</button>':'<div class="note">الجرد بيبدأه يوسف أو أبونا. لما يبدأ، هتلاقي الأقسام هنا وتاخد قسم تعدّه.</div>'}
+  <p></p>${can('items')?'<button class="btn" id="rcpgo" style="width:100%;min-height:52px;margin-bottom:8px">☕ الخامات ووصفات المشاريب</button>':''}${isAdmin()?'<button class="btn" id="cstart" style="width:100%;min-height:52px">📋 ابدأ جرد</button>':'<div class="note">الجرد بيبدأه يوسف أو أبونا. لما يبدأ، هتلاقي الأقسام هنا وتاخد قسم تعدّه.</div>'}
   <p class="mut">${S.countAt?'آخر جرد اتعتمد '+new Date(S.countAt).toLocaleString('ar-EG')+(S.cevtLast?' ('+esc(S.cevtLast.okBy)+')':'')+'. ':''}الموجود = الجرد + البضاعة اللي اتوافق عليها − اللي اتباع. «قرّب يخلص» = ${ar(LOW)} أو أقل.</p>`;
   bindSearch();
+  if($('#rcpgo'))$('#rcpgo').onclick=()=>rcpPane();
   $('#rnew').onclick=()=>{rd={id:Date.now(),sup:'',inv:'',lines:[],paid:'',payer:S.servant,img:'',_q:''};recPane()};
   if($('#cstart'))$('#cstart').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){return confirmTap(b,'كل الموبايلات هتشوف الجرد. دوس تاني تبدأ')}
     const now=Date.now();S.cevt={id:now,by:S.servant,t:now,st:'open',secs:{},counts:{}};S.csec='';q='';save();queue('cevt',{id:now,act:'start',t:now});render();scrollTo(0,0)};
@@ -974,7 +1025,7 @@ function rCsec(s){const E=cOpen(),L=cItems(s).filter(i=>match(i,q));
   bindSearch();
   const setC=(b,v)=>{const card=$('#cc'+CSS.escape(b));if(v==null)delete E.counts[b];else E.counts[b]={q:v,by:S.servant,t:Date.now()};save();queue('count',{b,n:BY[b].n,q:v==null?'':v,run:E.id,sec:s});
     const i=document.querySelector(`[data-c="${CSS.escape(b)}"]`);if(i)i.value=v??'';if(card){card.classList.toggle('done',v!=null);card.querySelector('.cn .mut').textContent=v!=null?'اتعدّ · '+S.servant:'لسه'}};
-  document.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{const n=toNum(i.value);if(i.value.trim()!==''&&isNaN(n)){toast('اكتب رقم بس',1);i.value=E.counts[i.dataset.c]?.q??'';return}setC(i.dataset.c,isNaN(n)?null:Math.max(0,Math.round(n)))});
+  document.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{const n=toNum(i.value);if(i.value.trim()!==''&&isNaN(n)){toast('اكتب رقم بس',1);i.value=E.counts[i.dataset.c]?.q??'';return}setC(i.dataset.c,isNaN(n)?null:Math.max(0,isRaw(BY[i.dataset.c])?Math.round(n*100)/100:Math.round(n)))});
   document.querySelectorAll('[data-cp],[data-cm]').forEach(b=>b.onclick=()=>{const k=b.dataset.cp||b.dataset.cm,cur=E.counts[k]?.q;setC(k,Math.max(0,(cur||0)+(b.dataset.cp?1:-1)))});
   $('#cback').onclick=()=>{S.csec='';q='';save();render();scrollTo(0,0)};
   $('#cdone').onclick=e=>{const b=e.currentTarget,miss=cItems(s).filter(i=>E.counts[i.b]==null);
@@ -1132,7 +1183,7 @@ function oPay(o,m,amt,img){const sid=Date.now();
   o.pays.push({sid,t:sid,m,amt,by:S.servant,ok:m==='insta'?0:1,img:img||''});commit(o,1)}
 function rOrderPane(){
   const o=normOrder(ord);if(o._orig==null){if(phE164(o.ph))o.ph=phE164(o.ph);o.wu=o.wu||'';o.tm=o.tm||'';o._orig=JSON.stringify(o)}
-  const res=o._q?ITEMS.filter(i=>!i.pend&&match(i,o._q)).slice(0,6):[],old=S.orders.some(x=>x.id===o.id),d=today();
+  const res=o._q?ITEMS.filter(i=>!i.pend&&!isRaw(i)&&match(i,o._q)).slice(0,6):[],old=S.orders.some(x=>x.id===o.id),d=today();
   const bal=oBal(o),due=oDue(o),paid=oPaid(o),cr=credit(custKey(o));
   const readyAmt=Math.max(0,o.lines.reduce((a,l)=>a+l.p*l.a,0)+(o.keep||0)-paid);
   const oth=custKey(o)?S.orders.filter(x=>x.id!==o.id&&custKey(x)===custKey(o)&&!['اتسلّم','اتلغى'].includes(oSt(x))):[];
@@ -1553,8 +1604,8 @@ const floatOf=d=>{const f=(S.floats||[]).filter(x=>x.d===d).sort((a,b)=>a.t-b.t)
 function floatPane(d){openSheet(`<h2>فكة أول اليوم</h2><p class="mut">كان في الدرج كام فكة قبل أول بيعة؟</p><input class="inp" id="fla" inputmode="decimal" value="${floatOf(d)??''}" style="text-align:center;font-size:22px"><p></p><button class="btn pri" id="flok" style="width:100%">احفظ</button>`);
   $('#fla').focus();$('#flok').onclick=()=>{const v=toNum($('#fla').value);if(!(v>=0))return toast('اكتب المبلغ بالأرقام',1);const f={d,amt:v,t:Date.now(),by:S.servant};S.floats=(S.floats||[]).filter(x=>x.d===d||Date.now()-x.t<7*864e5).concat(f);save();queue('float',f);closeSheet(true);render();toast('الفكة اتسجلت ✓')}}
 // ناقص في المخزن (لأبونا ويوسف): اللي خلص، واللي قرّب يخلص، وكام صنف لسه ماتعدّش
-function stockHTML(){const L=ITEMS.filter(i=>!i.pend).map(i=>({i,st:stock(i.b)})),out=L.filter(x=>x.st!=null&&x.st<=0),low=L.filter(x=>x.st!=null&&x.st>0&&x.st<=LOW).sort((a,b)=>a.st-b.st),unk=L.filter(x=>x.st==null);
-  const row=x=>`<div class="line"><span class="nm">${esc(x.i.n)}<br><span class="mut">${esc(x.i.s)}</span></span><b class="low">${ar(Math.max(0,x.st))}</b></div>`;
+function stockHTML(){const L=ITEMS.filter(i=>!i.pend).map(i=>({i,st:stock(i.b)})),out=L.filter(x=>x.st!=null&&x.st<=0),low=L.filter(x=>x.st!=null&&x.st>0&&isLow(x.i,x.st)).sort((a,b)=>a.st-b.st),unk=L.filter(x=>x.st==null);
+  const row=x=>`<div class="line"><span class="nm">${esc(x.i.n)}<br><span class="mut">${esc(x.i.s)}</span></span><b class="low">${stTxt(x.i,Math.max(0,x.st))}</b></div>`;
   return `<h2 class="hd">ناقص في المخزن</h2>${out.length?`<h3 class="low">خلص (${ar(out.length)})</h3>`+out.map(row).join(''):''}${low.length?`<h3 class="low">قرّب يخلص (${ar(low.length)})</h3>`+low.slice(0,15).map(row).join(''):''}${!out.length&&!low.length?'<p class="mut">مفيش صنف خلص أو قرّب يخلص من اللي اتعدّوا ✓</p>':''}<p class="mut">${ar(unk.length)} صنف لسه ماتعدّش، فمش معروف فاضل منه كام. التفاصيل في تاب المخزون.</p>`}
 // مسؤول الشيفت والدور النهارده
 function shiftHTML(){const sh=S.shift&&S.shift.d===today()?S.shift:null,W=qWait(),C=Q().filter(x=>x.st==='c'),D=Q().filter(x=>x.st==='d');
@@ -1671,13 +1722,17 @@ function refDone(x,m){const now=Date.now();
 function refundPane(id,after){const s=allSales().find(x=>x.id==id);if(!s)return;const max=s.tot-refOf(s.id);
   if(max<=0)return toast('البيعة دي اترجع منها كل فلوسها',1);
   openSheet(`<h2>رجّع فرق${s.c?': '+esc(s.c):''}</h2><p class="mut">البيعة ${ar(s.tot)} ج ${PM[s.m]||''} · ${tm(s.t)} · ${esc(s.by)}${refOf(s.id)?' · اترجع منها قبل كده '+ar(refOf(s.id))+' ج':''}. البيعة نفسها مش هتتلغي، الفرق بيتسجل مرتجع لوحده.</p>
+  ${refOf(s.id)||!s.items.some(i=>BY[i.b])?'':'<button class="btn" id="rfall" style="width:100%;min-height:52px">↩ العميل رجّع كل حاجة والبضاعة رجعت الكانتين</button><p class="mut" id="rfallh"></p>'}
   <label>هيرجع له كام؟ (لحد ${ar(max)} ج)</label><input class="inp" id="rfa" inputmode="decimal" style="text-align:center;font-size:22px"><p></p>
   <label class="mut">السبب</label>${whyField('rfw','why','دفع زيادة بالغلط')}<p></p>
   <div class="row2"><button class="btn pri" data-rfm="cash">رجّعته كاش من الدرج</button><button class="btn cl" data-rfm="insta">يرجع إنستا باي (يوسف)</button></div>`);
-  bindWhy('rfw');$('#rfa').focus();
+  bindWhy('rfw');$('#rfa').focus();let rfAll=0;
+  // جولة ٧ بند ٥: رجوع كل حاجة = الفلوس كلها ترجع والأصناف ترجع المخزون (سطور بالسالب في نفس المرتجع)
+  if($('#rfall'))$('#rfall').onclick=()=>{rfAll=1;$('#rfa').value=max;$('#rfa').readOnly=true;$('#rfall').classList.add('ok');$('#rfallh').textContent='الأصناف هترجع المخزون، والفلوس كلها ('+ar(max)+' ج) هترجع للعميل. اختار السبب وطريقة الرجوع.'};
   document.querySelectorAll('[data-rfm]').forEach(b=>b.onclick=()=>{const amt=toNum($('#rfa').value);if(!(amt>0&&amt<=max)){$('#rfa').focus();return toast('اكتب المبلغ (لحد '+ar(max)+' ج)',1)}
     const w=whyGet('rfw');if(!w)return;const m=b.dataset.rfm,sid=Date.now();
-    const sale={id:sid,t:sid,d:today(),by:S.servant,m,r:1,rof:s.id,items:[{b:'ref-'+s.id,n:'رجّع فرق: '+(s.c||'بيعة '+tm(s.t)),p:-amt,q:1}],tot:-amt,c:s.c||'',why:w.why,note:w.note};if(m==='cash')sale.rdone=sid;
+    const sale={id:sid,t:sid,d:today(),by:S.servant,m,r:1,rof:s.id,items:[{b:'ref-'+s.id,n:(rfAll?'رجّع كل حاجة: ':'رجّع فرق: ')+(s.c||'بيعة '+tm(s.t)),p:-amt,q:1}],tot:-amt,c:s.c||'',why:w.why,note:w.note};
+    if(rfAll&&amt===max)sale.items.push(...s.items.filter(i=>BY[i.b]).map(i=>({b:i.b,n:i.n,p:0,q:-i.q})));if(m==='cash')sale.rdone=sid;
     S.sales.push(sale);save();queue('sale',sale);closeSheet(true);(after||render)();toast(m==='cash'?'رجّع '+ar(amt)+' ج كاش من الدرج':'هيظهر ليوسف يحوّل '+ar(amt)+' إنستا باي')})}
 // تعديل قايمة (نمرة ٩): تغيير اسم، اقفل/رجّع، ترتيب، اختيار جديد. مفيش مسح
 function listPane(k){const D=LDEF[k];let L=lAll(k).map(x=>({...x,_v0:x.v}));
