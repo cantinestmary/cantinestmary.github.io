@@ -182,7 +182,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-08.1226';
+const APPV='2026-12-08.1347';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -207,6 +207,8 @@ S.errs=S.errs||[];
 const logErr=(msg,where)=>{try{msg=String(msg||'').slice(0,300);if(!msg||/ResizeObserver|Script error\.?$/.test(msg))return;
   const e=S.errs.find(x=>x.m===msg&&x.w===where);if(e){e.c=(e.c||1)+1;e.t=Date.now()}else S.errs.push({t:Date.now(),m:msg,w:String(where||'').slice(0,200),n:S.servant||'',tab:(()=>{try{return tab}catch(x){return ''}})(),v:APPV});
   S.errs=S.errs.slice(-30);localStorage.setItem(KEY,JSON.stringify(S))}catch(x){}};
+// حد لطول الكتابة (فحص ٨ ديسمبر): خانة الشيت آخرها ٥٠ ألف حرف، والكلام العادي مش محتاج أكتر من كده
+addEventListener('input',e=>{const t=e.target,mx=t&&t.tagName==='TEXTAREA'?2000:t&&t.tagName==='INPUT'&&!/^(number|tel|password|file|checkbox|radio)$/.test(t.type)?300:0;if(mx&&t.value.length>mx)t.value=t.value.slice(0,mx)},true);
 addEventListener('error',e=>logErr(e.message,(e.filename||'').split('/').pop()+':'+(e.lineno||'')+':'+(e.colno||'')));
 addEventListener('unhandledrejection',e=>logErr(e.reason&&(e.reason.message||e.reason),(e.reason&&e.reason.stack||'').split('\n')[1]||'promise'));
 const dropTok=n=>{delete S.tok[n];delete S.known[n];save()};
