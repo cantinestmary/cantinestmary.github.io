@@ -52,6 +52,9 @@ a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;
 .mode{width:100%;min-height:64px;font-size:19px;margin:6px 0;text-align:start;padding-inline:18px}
 body.stmode #nav{display:none}#pane a[data-tg],#pane a[data-unl]{color:var(--clay)}
 .dpk .tq .btn{background:light-dark(#EEF3E4,#2c3322);border-color:light-dark(#C9D6B0,#4a5a33)}.dpk .tq .btn.on{background:var(--olive,#5E7A3A);color:#fff;border-color:var(--olive,#5E7A3A)}
+#live{position:fixed;inset:0;background:#000;z-index:70;display:none;flex-direction:column}#live.on{display:flex}#live video{flex:1;width:100%;min-height:0;object-fit:cover}
+#live .lbox{position:absolute;left:10%;right:10%;top:32%;height:22%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 100vmax #0006;pointer-events:none}#live.hit .lbox{border-color:#7c3}
+#live .lbar{background:var(--bg);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}#live #lmsg{margin:0 0 8px;font-weight:700;text-align:center;min-height:1.4em}
 .ask{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:40;padding:20px}.ask.on{display:flex}.ask .box{background:var(--bg,#fff);border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 8px 30px #0005}.ask p{font-size:18px;margin:0 0 14px}
 .big{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;z-index:30}.big.on{display:flex}
 .bigc{background:#fff;border-radius:22px;padding:26px 22px;width:min(88vw,380px);text-align:center;border:3px solid var(--olive)}.bigc b{display:block;font-size:40px;margin:8px 0}.bigc .no{font-size:26px;color:var(--clay);font-weight:800;margin-bottom:8px}
@@ -169,6 +172,7 @@ textarea.inp{min-height:150px;direction:rtl}
 <div class="big" id="big"></div>
 <div class="ask" id="ask"><div class="box"><p id="askm"></p><div class="row2"><button class="btn pri" id="asky">أيوه</button><button class="btn" id="askn">لأ</button></div></div></div>
 <input type="file" accept="image/*" capture="environment" id="cam" hidden>
+<div id="live" role="dialog" aria-label="سكانر الباركود"><video id="lv" playsinline muted autoplay></video><div class="lbox"></div><div class="lbar"><p id="lmsg">وجّه الكاميرا على الباركود</p><div class="row2"><button class="btn ok" id="lok">خلّصت</button><button class="btn" id="lph">📷 صورة بدل كده</button></div></div></div>
 <script src="zxing.min.js"></script>
 <script>
 {
@@ -178,7 +182,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-07.2153';
+const APPV='2026-12-08.0357';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -210,7 +214,7 @@ const devName=()=>{const u=navigator.userAgent,m=u.match(/Android[^;)]*;\s*([^;)
   const os=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':m?m[1].trim():/Android/.test(u)?'Android':/Macintosh/.test(u)?'Mac':/Windows/.test(u)?'Windows':/Linux/.test(u)?'كمبيوتر':'موبايل';
   const br=/Edg\//.test(u)?'Edge':/CriOS|Chrome\//.test(u)?'Chrome':/FxiOS|Firefox/.test(u)?'Firefox':/Safari/.test(u)?'Safari':'';return (os+(br?' – '+br:'')).slice(0,60)};
 // جولة ٥: الفاتورة اللي في نص البيع بتتحفظ كمان، فالـ refresh مايفضّيهاش
-const save=()=>{try{S.cart=cart;S.cn=custName}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('مقدرتش أحفظ على الموبايل ده',1)}};
+const save=()=>{try{S.cart=cart;S.cn=custName}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){/* الموبايل اتملى: الفويس اللي لسه مااتبعتش بيتشال الأول عشان البيعات تفضل محفوظة */let cut=0;(S.out||[]).forEach(o=>{if(o.type==='note'&&o.data&&o.data.aud){delete o.data.aud;o.data.m=(o.data.m?o.data.m+' – ':'')+'(الفويس اتشال: الموبايل اتملى)';cut=1}});try{if(!cut)throw e;localStorage.setItem(KEY,JSON.stringify(S));toast('الموبايل اتملى، فالفويس اللي لسه مااتبعتش اتشال. البيعات محفوظة',1)}catch(_){toast('مقدرتش أحفظ على الموبايل ده',1)}}};
 // ===== الدور / الطابور (جولة ٤، بند ٩): الرقم بيطلع من الشيت عشان مايتكررش بين الموبايلات =====
 // st: w مستني، c بيتخدم، d خلص، x مشي
 function mergeQ(L){const P=S.out.filter(o=>o.type==='q');const by={};(L||[]).forEach(x=>by[x.id]=x);
@@ -221,7 +225,7 @@ function mergeQ(L){const P=S.out.filter(o=>o.type==='q');const by={};(L||[]).for
   const lost=mine.filter(x=>{const y=by[x.id];return y&&y.st==='c'&&y.sv&&y.sv!==S.servant});
   if(lost.length&&S.servant){const x=lost[0],y=by[x.id];if(custName===x.c)custName='';const nx=qWait()[0];
     if(nx&&!qMine().length){qOp(nx,'call');toast('رقم '+qNum(y)+' راح لـ '+y.sv+'. ناديت رقم '+qNum(nx)+(nx.c?' ('+nx.c+')':''),1,5000)}else toast('رقم '+qNum(y)+' راح لـ '+y.sv,1,4000);return}
-  if(qShown())keepVals('#pane',qPane)}
+  if(qShown()){if(typing('#pane'))later('#pane',()=>{if(qShown())keepVals('#pane',qPane)});else keepVals('#pane',qPane)}}
 function qAct(x,a,who){if(a==='call'&&x.st==='w'){x.st='c';x.sv=who;x.ct=Date.now()}else if(a==='done'){x.st='d'}else if(a==='drop'){x.st='x'}else if(a==='back'){x.st='w';x.sv=''}}
 const Q=()=>(S.queue||[]).filter(x=>dayOf(x.t)===today());
 const qWait=()=>Q().filter(x=>x.st==='w');
@@ -298,7 +302,14 @@ const tm=ts=>new Date(ts).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-d
 const sold=b=>S.sales.reduce((a,s)=>a+(s.items.find(i=>i.b===b)?.q||0),0);
 const recIn=(b,ok)=>recs().filter(r=>ok?(r.st==='ok'&&(r.okT||0)>=(S.countAt||0)):r.st==='wait').reduce((a,r)=>a+r.lines.filter(l=>l.b===b).reduce((x,l)=>x+l.q,0),0);
 const stock=b=>S.counts[b]==null?null:S.counts[b]+recIn(b,1)-S.sales.filter(s=>s.t>=(S.countAt||0)).reduce((a,s)=>a+(s.items.find(i=>i.b===b)?.q||0),0);
-const match=(it,qq)=>{if(!qq)return true;const x=nd(qq);return nd(it.n).includes(x)||it.b.includes(digits(qq))||it.s.includes(qq)};
+// جولة ٦: البحث في كل الأبلكيشن (البيع، الأوردر، الاستلام، الجرد، مستني سعر) بيلاقي بالعربي والإنجليزي والماركة والباركود (أسامي Open Food Facts أغلبها إنجليزي)
+const PSYN=[['مية','ميه','مياه','water','aqua'],['عصير','juice'],['لبن','حليب','milk'],['زبادي','يوجرت','yogurt','yoghurt','yoguart'],['جبنه','جبن','cheese'],['شوكولاته','شيكولاته','شوكولا','chocolate','choco'],['بسكويت','كوكيز','biscuit','cookie'],['كيك','كيكه','cake'],['شيبسي','chips','chipsy','crisps'],['بيبسي','pepsi'],['كولا','كوكاكولا','cola','coca'],['مولتو','molto'],['بيك رولز','بيك','bake'],['كرواسون','croissant','crosaint'],['جهينه','juhayna'],['دومتي','domty'],['اديتا','ايديتا','edita'],['ليمون','lemon'],['فراوله','strawberry'],['مانجو','mango'],['شاي','tea'],['قهوه','نسكافيه','coffee','nescafe'],['صودا','soda'],['ريد بول','redbull'],['سفن اب','7up'],['ميرندا','mirinda'],['شويبس','schweppes'],['كادبوري','cadbury'],['جالاكسي','galaxy','galcxy'],['كيت كات','kitkat'],['دوريتوس','doritos'],['ابو عوف','abu auf'],['المراعي','almarai'],['نستله','نسله','نيسله','نستلة','nestle'],['بركه','baraka'],['دساني','dasani'],['حياه','hayat'],['تايجر','tiger'],['هوهوز','hohos'],['تويكس','twix'],['سنيكرز','snickers'],['مارس','mars'],['بونتي','bounty'],['ماكفيتيز','mcvitie'],['اولكر','ulker'],['لامار','lamar'],['بيتي','beyti'],['زيت','oil'],['تونه','tuna'],['ايس كريم','ice cream'],['كريمه','cream'],['فول سوداني','peanut'],['بندق','hazelnut'],['فانيليا','vanilla'],['كراميل','caramel'],['برتقال','orange'],['تفاح','apple'],['جوافه','guava'],['رمان','pomegranate'],['شيكولاته بيضا','white chocolate']];
+const pn=s=>String(s??'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[’'\-–]/g,' ');
+const PSN=PSYN.map(g=>g.map(pn));
+function pmatch(it,qq){const h=pn(it.n+' '+it.s+' '+it.b+' '+(it.req?.sup||'')+' '+(it.req?.by||''));
+  return pn(qq).split(/\s+/).filter(Boolean).every(w0=>{const w=w0.length>4&&w0.startsWith('ال')?w0.slice(2):w0,A=new Set([w0,w]);if(w.length>=2)PSN.forEach(g=>{if(g.some(t=>t.startsWith(w)||(t.length>=3&&w.startsWith(t))))g.forEach(t=>A.add(t))});return [...A].some(a=>h.includes(a))})}
+const match=(it,qq)=>!qq||pmatch(it,qq);
+
 const tileImg=it=>it.i?`<img src="${esc(it.i)}" alt="" loading="lazy">`:`<div class="ph">${esc(it.n[0])}</div>`;
 
 function rNavBadge(){const b=document.querySelector('#nav [data-t=day]');if(!b)return;const n=(canIP()?pendInsta().length:0)+(isAdmin()?instaRefs().length+recs().filter(r=>r.st==='wait').length+ITEMS.filter(i=>i.pend).length+openResps().length+xwLines().length:0);b.innerHTML=(isAdmin()?'🏠 الرئيسية':'⚙️ الشيفت')+(n?` <span class="nb">${ar(n)}</span>`:'');
@@ -382,7 +393,7 @@ function bindSearch(){
   i.oninput=e=>{if(e&&e.isComposing)return;const c=caret(i);q=c.v.trim();render();caretBack('q',c)};i.oncompositionend=()=>i.oninput();
   i.onkeydown=e=>{if(e.key==='Enter'){const v=digits(i.value);if(BY[v]||/^\d{8,14}$/.test(v)){q='';render();onCode(v)}}};
   $('#qx').onclick=()=>{q='';render()};
-  $('#scan').onclick=()=>{camFor=tab;$('#cam').value='';$('#cam').click()};
+  $('#scan').onclick=()=>{camFor=tab;scanCam()};
 }
 function newItem(code){
   const secs=[...new Set(ITEMS.map(i=>i.s))];
@@ -402,12 +413,13 @@ function newItem(code){
 function add(b,n=1){try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}cart[b]=(cart[b]||0)+n;if(cart[b]<=0)delete cart[b];if(tab==='sell')render();else rTill()}
 const it0=b=>BY[b]?BY[b].n:b;
 function onCode(b){
+  if(camFor==='pend'){camFor=tab;if(sheetOn()&&$('#pq')){pendPane(b);if(!BY[b]?.pend)toast(BY[b]?BY[b].n+': ده متسعّر خلاص':'الباركود ده مش متسجل خالص',1)}return}
   if(camFor==='rec'&&rd){recAddCode(b);return}
   if(tab==='count'&&cOpen()){const it=BY[b],E=cOpen();if(!it)return toast('الباركود ده مش متسجل',1);
     if(S.csec===it.s&&E.secs[it.s]&&!E.secs[it.s].done){q='';render();setTimeout(()=>{const c=$('#cc'+CSS.escape(b));if(c){c.scrollIntoView({block:'center'});c.classList.add('flash');c.querySelector('input')?.focus()}},60);return}
     const x=E.secs[it.s];toast(it.n+': في قسم «'+it.s+'»'+(x&&x.by?(x.done?'، خلّصه '+x.by:'، مع '+x.by):'، محدش خده لسه'),0,3500);return}
   if(tab==='count'){q=it0(b);render();return}
-  if(BY[b]?.pend){toast('الصنف ده مستني المسؤول يسعّره، لسه مايتباعش',1);return}
+  if(BY[b]?.pend){if(isAdmin()&&!sheetOn()){pendPane(b);return}toast('الصنف ده مستني المسؤول يسعّره، لسه مايتباعش',1);return}
   const it=BY[b];if(!it){if(tab==='orders'&&ord&&!isAdmin()){reqItem('',b,ord);return}newItem(b);return}
   if(tab==='orders'&&ord){oAdd(normOrder(ord),b);rOrderPane();toast('اتضاف: '+it.n);return}
   add(b);toast('اتضاف: '+it.n);
@@ -432,7 +444,7 @@ function mySales(){
 }
 // كل نافذة: زرار ✕ ثابت فوق، وزرار الرجوع في الموبايل والـ Esc بيقفلوها.
 // لو فيها حاجة مش محفوظة، أول دوسة بتنبّه وتاني دوسة بتقفل.
-let guard=null,warned=false,inHist=false;
+let guard=null,warned=false,inHist=false,sheetBye=null;
 const sheetOn=()=>$('#sheet').classList.contains('on');
 // جولة ٥: الرسم من التحديث اللي في الخلفية مايمسحش اللي الواحد بيكتبه أو اختاره (الدور، مسؤول الشيفت، أي خانة)
 function keepVals(root,fn){const R=()=>$(root),r=R(),V={};let foc=null;
@@ -442,7 +454,12 @@ function keepVals(root,fn){const R=()=>$(root),r=R(),V={};let foc=null;
   Object.entries(V).forEach(([id,x])=>{const e=document.getElementById(id);if(!e||!r2.contains(e))return;if('c' in x)e.checked=x.c;else if(e.value!==x.v)e.value=x.v});
   if(foc){const e=document.getElementById(foc.id);if(e&&r2.contains(e)){e.focus({preventScroll:true});try{if(foc.s!=null)e.setSelectionRange(foc.s,foc.e)}catch(_){}}}}
 // لو حد ماسك قايمة (select) مفتوحة، التحديث يستنى للمرة الجاية
-function bgRender(){const a=document.activeElement;if(a&&a.tagName==='SELECT'&&$('#main').contains(a))return;const y=scrollY;keepVals('#main',render);if(Math.abs(scrollY-y)>2)scrollTo(0,y)}
+// جولة ٦ بند ٧: طول ما الكيبورد مفتوح في خانة، التحديث مايرسمش حواليها (الآيفون كان بيقفل الكيبورد ويقلب اللغة)، ويستنى لحد ما الخانة تقفل
+const typing=root=>{const a=document.activeElement,r=$(root);return !!(a&&r&&r.contains(a)&&(a.tagName==='TEXTAREA'||a.isContentEditable||(a.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|file|range)$/.test(a.type))))};
+const LATER={};
+function later(root,fn){if(LATER[root])return;LATER[root]=1;const a=document.activeElement;
+  const go=()=>{a.removeEventListener('blur',go);setTimeout(()=>{delete LATER[root];if(typing(root))later(root,fn);else fn()},250)};a.addEventListener('blur',go)}
+function bgRender(){if(typing('#main'))return later('#main',bgRender);const a=document.activeElement;if(a&&a.tagName==='SELECT'&&$('#main').contains(a))return;const y=scrollY;keepVals('#main',render);if(Math.abs(scrollY-y)>2)scrollTo(0,y)}
 // شاشة أوردر مفتوحة للقراية بس (مع حد تاني): بتتحدث بآخر نسخة
 function oView(){if(!sheetOn()||!ord||!isOld(ord.id)||!lockOther(ord.id))return;const f=S.orders.find(x=>String(x.id)===String(ord.id));if(f&&JSON.stringify(f)!==OB['v'+ord.id]){OB['v'+ord.id]=JSON.stringify(f);ord=JSON.parse(JSON.stringify(f));rOrderPane()}}
 const lockSig=()=>Object.entries(S.locks||{}).filter(([id])=>lockOf(id)).map(([id,l])=>id+l.by).sort().join();
@@ -461,14 +478,16 @@ function ask(m,yes,no){const a=$('#ask');$('#askm').textContent=String(m).replac
 function confirmTap(b,m){ask(m,()=>{b.dataset.sure=1;b.click();delete b.dataset.sure})}
 function closeSheet(force){
   if(locked&&!force)return;
-  if(!force&&guard&&guard()&&!warned){warned=true;if(inHist){try{history.pushState({sheet:1},'')}catch(e){}}ask('فيه تعديلات مش محفوظة. تقفل من غير ما تحفظ؟',()=>closeSheet(true),()=>{warned=false});return}
+  const g=!force&&guard&&guard();
+  if(g&&!warned){warned=true;if(inHist){try{history.pushState({sheet:1},'')}catch(e){}}ask(typeof g==='string'?g:'فيه تعديلات مش محفوظة. تقفل من غير ما تحفظ؟',()=>closeSheet(true),()=>{warned=false});return}
   if(myLock){lockReq('free',myLock);myLock=null}
+  if(sheetBye){const f=sheetBye;sheetBye=null;try{f()}catch(_){}}
   locked=false;guard=null;warned=false;$('#sheet').classList.remove('on');ord=null;document.body.style.overflow='';
   if(inHist){inHist=false;try{if(history.state&&history.state.sheet)history.back()}catch(e){}}
 }
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
-addEventListener('popstate',()=>{if(sheetOn()&&!locked){inHist=false;closeSheet();if(sheetOn())inHist=true}});
-addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#ask').classList.contains('on')){$('#askn').click();return}if(sheetOn())closeSheet()});
+addEventListener('popstate',()=>{if(CAM){stopCam();if(sheetOn()&&inHist){try{history.pushState({sheet:1},'')}catch(e){}}return}if(sheetOn()&&!locked){inHist=false;closeSheet();if(sheetOn())inHist=true}});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(CAM){stopCam();return}if($('#ask').classList.contains('on')){$('#askn').click();return}if(sheetOn())closeSheet()});
 let saleK='',svcPct=10;
 function payPane(){
   if(!S.servant){login();return}
@@ -481,6 +500,7 @@ function payPane(){
   ${k==='svc'?`<div class="note"><b>خدمة (خصم خدام):</b> النسبة على الأوردر كله، وكل صنف مايقلّش عن تكلفته. هيتسجل إن ${esc(S.servant)} اللي عمل الخصم.</div><div class="qk" id="pcts">${SVC_Q.map(v=>`<button class="btn ${v===svcPct?'ok':''}" data-pct="${v}">${ar(v)}٪</button>`).join('')}</div><input class="inp" id="pcti" type="text" inputmode="numeric" placeholder="أو اكتب النسبة" value="${SVC_Q.includes(svcPct)?'':ar(svcPct)}" style="margin:6px 0">`:''}
   ${k==='host'?'<div class="note"><b>ضيافة:</b> من غير فلوس. المخزون بينقص، وأبونا ويوسف بيشوفوها في «الخدمة والضيافة».</div>':''}
   ${E.map(ln).join('')}
+  <button class="btn" id="padd" style="width:100%;margin:6px 0 4px;min-height:46px">➕ ضيف صنف <span class="mut" style="font-weight:400">(الفاتورة مش هتتمسح)</span></button>
   ${k==='svc'?`<div class="tot mut"><span>قبل الخصم</span><span>${ar(full)} جنيه</span></div><div class="tot mut"><span>الخصم</span><span>${ar(full-tot)} جنيه</span></div>`:''}
   <div class="tot"><span>${k==='host'?'قيمتها بسعر البيع':'الإجمالي'}</span><span>${ar(tot)} جنيه</span></div>
   ${k==='host'?`<div class="tot mut"><span>قيمتها بالتكلفة</span><span>${ar(cost)} جنيه</span></div>${noc?`<p class="mut">${ar(noc)} صنف تكلفته مش معروفة، مش داخل في التكلفة.</p>`:''}
@@ -498,6 +518,9 @@ function payPane(){
   <p class="mut">هتتسجل باسم ${esc(S.servant)}.</p>`);
   const showRest=v=>{const g=toNum(v)||0,r=g-tot;$('#rest').innerHTML=`<span>الباقي للعميل</span><span>${g?(r<0?'ناقص '+ar(-r):ar(r))+' جنيه':'—'}</span>`;$('#rest').style.color=r<0?'var(--clay)':''};
   $('#cn').oninput=e=>{custName=e.target.value;e.target.style.borderColor=''};
+  // جولة ٦ بند ١: الرجوع للأصناف مش إلغاء، الفاتورة والاسم بيفضلوا
+  if($('#shw'))$('#shw').textContent='رجوع للأصناف';$('#shx').setAttribute('aria-label','رجوع للأصناف');$('#shx').textContent='→';
+  $('#padd').onclick=()=>{closeSheet(true);render();toast('اختار الصنف، والفاتورة زي ما هي')};
   if(!custName)setTimeout(()=>$('#cn')?.focus(),250);
   const needName=()=>{if(custName.trim())return false;const c=$('#cn');c.style.borderColor='var(--clay)';c.focus();$('#cnh').textContent=k==='host'?'اكتب الضيافة لمين الأول':'اكتب اسم العميل الأول';$('#cnh').style.color='var(--clay)';toast($('#cnh').textContent,1);return true};
   document.querySelectorAll('#sk [data-k]').forEach(b=>b.onclick=()=>{saleK=b.dataset.k;payPane()});
@@ -600,7 +623,7 @@ function login(){
   const users=S.users.filter(u=>u.on!==false);
   if(!users.length&&!S.api){firstAdmin();return}
   if(!users.length){openSheet(`<img src="logo.png" class="biglogo" alt=""><h2>مستني الحسابات من الشيت</h2><p class="mut">أول مرة على الموبايل ده لازم النت يبقى شغال. لو الشيت لسه مفيهوش حسابات، أول مسؤول بيتعمل من المحرر بتاع الشيت.</p><button class="btn pri" id="rt" style="width:100%">جرّب تاني</button>`,true);$('#rt').onclick=()=>pull().then(()=>{if(S.users.length)login();else toast('لسه مفيش حسابات أو النت قاطع',1)});return}
-  openSheet(`<img src="logo.png" class="biglogo" alt=""><h2>مين بيستخدم الموبايل؟</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${users.map(u=>`<button class="btn" data-u="${esc(u.n)}" style="min-height:60px">${esc(u.n)}${u.r==='admin'?'<br><span class="mut">مسؤول</span>':''}</button>`).join('')}</div>`,true);
+  openSheet(`<img src="logo.png" class="biglogo" alt=""><h2>مين بيستخدم الموبايل؟</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${users.map(u=>`<button class="btn" data-u="${esc(u.n)}" style="min-height:60px">${esc(u.n)}</button>`).join('')}</div>`,true);
   document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>pinPad(b.dataset.u));
 }
 function pinPad(n){
@@ -660,9 +683,29 @@ $('#who').onclick=()=>{if(!S.servant)return login();openSheet(`<h2>${esc(S.serva
 // 💬 ملاحظة: أي حد يكتب كومنت، ويوصل للمطوّر بالاسم والشاشة والوقت (جولة ٤)
 $('#note').onclick=()=>{if(!S.servant)return toast('ادخل باسمك الأول',1);const TN={sell:'البيع',orders:'الأوردرات',count:'المخزون',day:'الرئيسية',st:'المحطة'},where=sheetOn()?($('#pane h2')?.textContent||'').slice(0,40):TN[tab]||tab;
   if(sheetOn()&&guard&&guard())return toast('احفظ الشاشة اللي مفتوحة الأول، وبعدين اكتب الملاحظة',1);
-  openSheet(`<h2>💬 ملاحظة</h2><p class="mut">اكتب أي حاجة: حاجة مش واضحة، غلط، فكرة. هتوصل ليوسف باسمك (${esc(S.servant)}) والشاشة «${esc(where)}».</p><textarea class="inp" id="ntx" placeholder="الملاحظة"></textarea><p></p><button class="btn pri" id="nts" style="width:100%">ابعت</button>`);
+  openSheet(`<h2>💬 ملاحظة</h2><p class="mut">اكتب أو سجّل بصوتك أي حاجة: حاجة مش واضحة، غلط، فكرة. هتوصل ليوسف باسمك (${esc(S.servant)}) والشاشة «${esc(where)}».</p><textarea class="inp" id="ntx" placeholder="الملاحظة"></textarea><p></p>
+  <button class="btn" id="nrec" style="width:100%;min-height:52px">🎤 سجّل بصوتك</button><div id="nrw" style="margin-top:8px"></div><p></p><button class="btn pri" id="nts" style="width:100%">ابعت</button>`);
+  // جولة ٦: فويس نوت (لحد دقيقتين). الصوت بيتحفظ في Drive ويوسف بيسمعه من «الملاحظات»
+  let rec=null,aud='',tmr=0;const MAXS=120,mmss=x=>ar(Math.floor(x/60))+':'+ar(x%60).padStart(2,'٠');
+  const stopRec=()=>{try{if(rec&&rec.state==='recording')rec.stop()}catch(_){}};sheetBye=stopRec;
+  guard=()=>rec&&rec.state==='recording'?'لسه بتسجّل. تقفل من غير ما تبعت؟':aud||$('#ntx')?.value.trim()?'الملاحظة لسه مااتبعتش. تقفل؟':false;
+  $('#nrec').onclick=async()=>{if(rec&&rec.state==='recording'){stopRec();return}
+    if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)||!window.MediaRecorder)return toast('الموبايل ده مايقدرش يسجّل صوت، اكتب الملاحظة',1);
+    let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast('المايك اترفض. اسمحله من إعدادات المتصفح وجرّب تاني',1)}
+    if(!$('#nrec')){st.getTracks().forEach(t=>t.stop());return}
+    const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+    const C=[];rec=new MediaRecorder(st,mt?{mimeType:mt,audioBitsPerSecond:32000}:{});const t0=Date.now();
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)C.push(e.data)};
+    rec.onstop=()=>{st.getTracks().forEach(t=>t.stop());clearInterval(tmr);if(!$('#nrw'))return;const b=new Blob(C,{type:rec.mimeType||mt||'audio/mp4'});
+      if(!b.size)return toast('التسجيل طلع فاضي، جرّب تاني',1);
+      const fr=new FileReader();fr.onload=()=>{aud=String(fr.result);if(!/^data:audio\//.test(aud))aud=aud.replace(/^data:[^,]*,/,'data:'+(/webm|ogg/.test(b.type)?b.type.split(';')[0]:'audio/mp4')+';base64,');if(!$('#nrw'))return;$('#nrw').innerHTML=`<audio controls src="${URL.createObjectURL(b)}" style="width:100%"></audio><button class="btn" id="nrdel" style="width:100%;margin-top:6px">امسح التسجيل</button>`;
+        $('#nrec').textContent='🎤 سجّل من الأول';$('#nrec').classList.remove('ok');$('#nrdel').onclick=()=>{aud='';$('#nrw').innerHTML=''}};fr.readAsDataURL(b)};
+    rec.start(1000);aud='';$('#nrw').innerHTML='';$('#nrec').classList.add('ok');
+    const tk=()=>{const x=Math.floor((Date.now()-t0)/1000);if($('#nrec'))$('#nrec').textContent='⏹ وقّف التسجيل ('+mmss(x)+')';if(x>=MAXS)stopRec()};tk();tmr=setInterval(tk,500)};
   setTimeout(()=>$('#ntx')?.focus(),200);
-  $('#nts').onclick=()=>{const m=$('#ntx').value.trim();if(!m)return toast('اكتب الملاحظة الأول',1);queue('note',{m,tab:where,v:APPV,dev:devName(),t:Date.now()});closeSheet(true);toast('وصلت ✓ شكراً')}};
+  $('#nts').onclick=()=>{if(rec&&rec.state==='recording')return toast('وقّف التسجيل الأول',1);const m=$('#ntx').value.trim();if(!m&&!aud)return toast('اكتب الملاحظة أو سجّلها الأول',1);
+    if(aud&&aud.length>1500000)return toast('التسجيل كبير أوي، سجّل أقصر',1);if(aud&&(S.out||[]).some(o=>o.type==='note'&&o.data&&o.data.aud))return toast('فيه فويس قبله لسه مااتبعتش. استنى النت يرجع وابعت بعده',1);
+    queue('note',Object.assign({m,tab:where,v:APPV,dev:devName(),t:Date.now()},aud?{aud}:{}));closeSheet(true);toast('وصلت ✓ شكراً')}};
 const touch=()=>{if(S.servant){S.seen=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}};
 addEventListener('pointerdown',touch);
 setInterval(()=>{if(tab==='st'&&document.visibilityState==='visible')touch();if(S.servant&&Date.now()-(S.seen||0)>lockMin()*60000){const m=lockMin(),n=S.servant;closeSheet(true);login();if(S.users.some(u=>u.n===n&&u.on!==false))pinPad(n);toast('اتقفل لوحده بعد '+ar(m)+' دقايق من غير استخدام')}},30000);
@@ -705,7 +748,8 @@ function devsHTML(){const D=(S.devs||[]).slice().sort((a,b)=>(b.on-a.on)||(b.las
   return (can('alerts')?`<details class="sec" ${A.some(a=>Date.now()-a.t<864e5)?'open':''}><summary>التنبيهات${A.length?' ('+ar(A.length)+')':''}</summary><p class="mut">آخر ٧ أيام: عمليات الشيت رفضها، رقم سري غلط، وأسعار مختلفة عن سعر الصنف.</p>${A.map(a=>`<div class="line"><span class="nm">${esc(a.what)}<br><span class="mut">${esc(a.by)} · ${dtm(a.t)}</span></span></div>`).join('')||'<p class="mut">مفيش تنبيهات.</p>'}</details>
   <details class="sec"><summary>الأجهزة (${ar(D.filter(d=>d.on).length)} شغال)</summary><p class="mut">كل موبايل حد دخل عليه. لو موبايل ضاع أو اتسرق، اقفله من هنا.</p>${D.map(d=>`<div class="line"><span class="nm">${esc(d.n)} <span class="tag ${d.on?'ok':''}">${d.on?'شغال':'مقفول'}</span><br><span class="mut">${esc(d.dev)} · آخر استخدام ${dtm(d.last)}${!d.on&&d.lby?' · قفله '+esc(d.lby):''}</span></span><button class="btn" data-dv="${esc(d.id)}" style="min-height:40px">${d.on?'اقفل الموبايل ده':'افتحه'}</button></div>`).join('')||'<p class="mut">لسه.</p>'}<p></p><button class="btn" id="mypin" style="width:100%">غيّر رقمي السري</button></details>`.replace(/<details class="sec"><summary>الأجهزة[\s\S]*$/,m=>can('devs')?m:''):'')+(isDev()?errsHTML()+notesHTML():'')}
 // ملاحظات زرار «💬» (للمطوّر)
-function notesHTML(){const N=S.notes||[];return `<details class="sec" ${N.some(x=>Date.now()-x.t<864e5)?'open':''}><summary>💬 الملاحظات${N.length?' ('+ar(N.length)+')':''}</summary><p class="mut">آخر ١٤ يوم من زرار «💬» في الأبلكيشن.</p>${N.map(x=>`<div class="line"><span class="nm">${esc(x.m)}<br><span class="mut">${esc(x.n)} · ${esc(x.tab||'')} · ${dtm(x.t)}</span></span></div>`).join('')||'<p class="mut">لسه مفيش.</p>'}</details>`}
+function notesHTML(){const A=S.notes||[],N=A.filter(x=>!x.ok),dn=A.length-N.length;return `<details class="sec" ${N.some(x=>Date.now()-x.t<864e5)?'open':''}><summary>💬 الملاحظات${N.length?' ('+ar(N.length)+')':''}</summary><p class="mut">آخر ١٤ يوم من زرار «💬». لما ملاحظة تتحل دوس «اتحلّت»: بتختفي من هنا، والفويس نوت بتاعها بيروح سلة Drive (يفضل ٣٠ يوم لو احتجته).${dn?' اتحل '+ar(dn)+'.':''}</p>${N.map(x=>`<div class="line"><span class="nm">${x.no?'<b>#'+ar(x.no)+'</b> ':''}${esc(x.m)}${x.a?` <a href="${esc(x.a)}" target="_blank" rel="noopener" style="color:var(--clay);font-weight:700">▶️ اسمع</a>`:''}${x.ae?` <span class="tag">${esc(x.ae)}</span>`:''}<br><span class="mut">${esc(x.n)} · ${esc(x.tab||'')} · ${dtm(x.t)}</span></span>${x.no?`<button class="btn" data-nok="${esc(x.no)}" style="min-height:38px">✓ اتحلّت</button>`:''}</div>`).join('')||'<p class="mut">مفيش ملاحظات مفتوحة.</p>'}</details>`}
+function bindNotes(){document.querySelectorAll('[data-nok]').forEach(b=>b.onclick=()=>ask('ملاحظة #'+ar(b.dataset.nok)+' اتحلّت؟ هتختفي، والصوت بتاعها لو فيه يروح سلة Drive',()=>{const n=b.dataset.nok;(S.notes||[]).forEach(x=>{if(String(x.no)===n)x.ok=1});save();queue('noteok',{n});render();toast('#'+ar(n)+' اتحلّت ✓')}))}
 // أخطاء الأبلكيشن على الموبايلات (آخر ٧ أيام) + آخر نسخة احتياطية من الشيت
 function errsHTML(){const E=S.aerrs||[],B=S.bak,old=!B||Date.now()-B.t>36*36e5;
   return `<details class="sec" ${E.some(e=>Date.now()-e.t<864e5)||(B&&old)?'open':''}><summary>أخطاء الأبلكيشن${E.length?' ('+ar(E.length)+')':''}${B&&old?' · النسخة الاحتياطية متأخرة':''}</summary>
@@ -992,7 +1036,7 @@ const dayOf=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+
 const payState=o=>{const pd=oPaid(o),du=oDue(o);return pd<=0?'<span class="tag cl">لسه ما دفعش</span>':pd<du?`<span class="tag cl">دفع ${ar(pd)} من ${ar(du)}</span>`:'<span class="tag ok">مدفوع</span>'};
 function rOrders(){
   S.orders.forEach(normOrder);
-  const f=o=>!q||o.c.includes(q)||(digits(q).replace(/\D/g,'')&&(phE164(o.ph)||o.ph||'').includes(digits(q).replace(/\D/g,'').replace(/^0/,'')));
+  const f=o=>!q||(()=>{const h=pn(o.c+' '+(o.wu||'')+' '+(o.lines||[]).map(l=>l.n).join(' '));return pn(q).split(/\s+/).filter(Boolean).every(w=>h.includes(w))})()||(digits(q).replace(/\D/g,'')&&(phE164(o.ph)||o.ph||'').includes(digits(q).replace(/\D/g,'').replace(/^0/,'')));
   const late=o=>isISO(o.dt)&&o.dt<addD(0)&&!['اتسلّم','اتلغى'].includes(oSt(o));
   const MR=myResp(),RQ=myReqs();
   const card=o=>{const st=oSt(o),w=o.lines.reduce((a,l)=>a+lWait(l),0),r=o.lines.reduce((a,l)=>a+lReady(l),0),hd=o.lines.some(l=>l.h>0)&&st!=='اتسلّم';
@@ -1077,9 +1121,10 @@ function oGate(){const P=$('#pane');if(!sheetOn()||!ord||!P||!isOld(ord.id))retu
 addEventListener('pointerdown',()=>{if(myLock&&sheetOn()&&ord&&String(ord.id)===myLock&&Date.now()-lastTouch>60000)lockReq('touch',myLock)});
 function commit(o,silent){if(!o.c.trim()){toast('اكتب اسم العميل',1);return false}if(!o.lines.length){toast('ضيف صنف واحد على الأقل',1);return false}
   if(o._phbad){toast('نمرة الموبايل مش مظبوطة، صلّحها أو امسحها',1);$('#oph')?.focus();return false}if(!wuOK(o.wu)){toast('يوزرنيم الواتساب مش مظبوط',1);return false}
-  OTMP.forEach(k=>delete o[k]);
+  // جولة ٦: النسخة اللي الباتش بيتحسب منها لازم تتاخد قبل ما نمسح _orig (كانت بتتمسح الأول فكان بيتحسب من آخر نسخة نزلت من الشيت)
+  const base=o._orig||OB[o.id];OTMP.forEach(k=>delete o[k]);
   o.st=oSt(o);if(o.resp&&!o.resp.done&&oOwe(o)<=0)o.resp.done=Date.now();o.u=Date.now();
-  const base=o._orig||OB[o.id],P=oPatch(base,o);OTMP.forEach(k=>delete o[k]);
+  const P=oPatch(base,o);OTMP.forEach(k=>delete o[k]);
   const i=S.orders.findIndex(x=>x.id===o.id);i<0?S.orders.unshift(o):S.orders[i]=JSON.parse(JSON.stringify(o));save();queue('order',{...o,tot:oDue(o),...(P?{_p:P}:{})});
   o._orig=OB[o.id]=JSON.stringify(o);lockReq('touch',o.id);if(!silent)toast('الأوردر اتحفظ ✓');return true}
 function oPay(o,m,amt,img){const sid=Date.now();
@@ -1165,8 +1210,11 @@ function rOrderPane(){
   if($('#oix'))$('#oix').onclick=()=>{delete o._insta;delete o._img;rOrderPane()};
   if($('#ohand'))$('#ohand').onclick=()=>{if(!commit(o,1))return;handPane()};
   if($('#ocan'))$('#ocan').onclick=()=>{if(!commit(o,1))return;cancelPane(o,1)};
-  guard=()=>{const c={...o};OTMP.forEach(k=>delete c[k]);return JSON.stringify(c)!==o._orig&&!(o._orig===''&&!o.lines.length)};
-  $('#scan').onclick=()=>{camFor='orders';$('#cam').value='';$('#cam').click()};
+  // جولة ٦ بند ٥: خطوة نصها مفتوح (وصل كام، دفع لسه ماتأكدش، تصليح حالة) لازم تسأل قبل القفل
+  guard=()=>{const P=[];if(o._arr!=null)P.push('«وصل كام» لسه مادوستش «تمام»');if(o._cash)P.push('الكاش لسه ماتأكدش');if(o._insta)P.push('الإنستا باي لسه ماتأكدش');if(o._ed!=null)P.push('تصليح حالة صنف لسه مفتوح');
+    if(P.length)return 'لسه ماخلصتش: '+P.join('، ')+'. تقفل من غير ما تكمّل؟';
+    const c={...o};OTMP.forEach(k=>delete c[k]);return JSON.stringify(c)!==o._orig&&!(o._orig===''&&!o.lines.length)};
+  $('#scan').onclick=()=>{camFor='orders';scanCam()};
   if($('#onew'))$('#onew').onclick=()=>{const nm=o._q;o._q='';const code='R'+Date.now();
     if(isAdmin()){newItem(code);setTimeout(()=>{if($('#nn'))$('#nn').value=nm},50);return}
     reqItem(nm,code,o)};
@@ -1323,11 +1371,17 @@ async function pullSt2(){
     S.remote=(S.remote||[]).filter(s=>s.d!==d).concat(j.sales.filter(s=>!voided.has(String(s.id))));S.rhands=j.hands||[];if('cevt' in j)mergeCevt(j.cevt);fixNames();
     S.hands=(S.hands||[]).filter(h=>Date.now()-h.t<864e5);
     if(j.queue)mergeQ(j.queue);if('shift' in j&&!S.out.some(o=>o.type==='shift'))S.shift=j.shift?{...j.shift,d:today()}:null;if(j.locks)setLocks(j.locks,j.at);
-    S.synced=Date.now();save();checkPend();if((tab==='st'||tab==='day'||(tab==='count'&&!S.csec)||(tab==='sell'&&topBar()!==tb0)||(tab==='orders'&&lockSig()!==lockSig._l))&&!sheetOn())bgRender();else rNavBadge();lockSig._l=lockSig();
+    const och=mergeOU(j.ou);if(j.oum&&!pullSt.full){pullSt.full=1;pull().finally(()=>setTimeout(()=>pullSt.full=0,20000))}
+    S.synced=Date.now();save();checkPend();if((tab==='st'||tab==='day'||(tab==='count'&&!S.csec)||(tab==='sell'&&topBar()!==tb0)||(tab==='orders'&&(och||lockSig()!==lockSig._l)))&&!sheetOn())bgRender();else rNavBadge();lockSig._l=lockSig();
   }catch(e){}
   syncPill();
 }
-let tick=0;setInterval(()=>{tick++;if(document.visibilityState!=='visible')return;if(qShown()||(sheetOn()&&ord&&isOld(ord.id))||(tab==='orders'&&!sheetOn()&&tick%2===0)||(tab==='sell'&&!sheetOn()&&tick%3===0)||tab==='st'||(canIP()&&(tab==='day'||tick%3===0))||(tab==='count'&&cOpen())||(tab==='sell'&&tick%2===0&&(myInsta().length||cOpen())))pullSt()},4000);
+// جولة ٦ بند ٦: الأوردرات اللي اتغيّرت آخر ٣ دقايق بتيجي مع السحب السريع (مش كل الأوردرات)
+function mergeOU(L){if(!L||!L.length)return false;const pend=new Set(S.out.filter(o=>o.type==='order').map(o=>String(o.data.id)));let ch=false;
+  L.forEach(o0=>{const o=normOrder({...o0,id:Number(o0.id)}),id=String(o.id);if(pend.has(id))return;const js=JSON.stringify(o);if(OB[o.id]===js)return;
+    const k=S.orders.findIndex(x=>String(x.id)===id);if(k>=0){if(JSON.stringify(S.orders[k])===js){OB[o.id]=js;return}S.orders[k]=o}else S.orders.push(o);OB[o.id]=js;ch=true});
+  if(ch)oView();return ch}
+let tick=0;setInterval(()=>{tick++;if(document.visibilityState!=='visible')return;if(qShown()||(sheetOn()&&ord&&isOld(ord.id))||(tab==='orders'&&!sheetOn())||(tab==='sell'&&!sheetOn()&&tick%3===0)||tab==='st'||(canIP()&&(tab==='day'||tick%3===0))||(tab==='count'&&cOpen())||(tab==='sell'&&tick%2===0&&(myInsta().length||cOpen())))pullSt()},4000);
 function stReport(L){
   const H=hands();return Object.entries(STN).map(([k,v])=>{const P=L.filter(s=>stItems(s.items,k).length&&payOK(H,s)),q=x=>x.reduce((a,s)=>a+stItems(s.items,k).reduce((b,i)=>b+i.q,0),0),Dn=P.filter(s=>handed(H,s.id,k)),W=P.filter(s=>!handed(H,s.id,k));
     return `<div class="line"><span class="nm">${v.n}: اتدفع ${ar(q(P))} · اتسلّم ${ar(q(Dn))}</span><b style="color:${W.length?'var(--clay)':'var(--olive)'}">${W.length?'لسه '+ar(q(W)):'✓'}</b></div>${W.map(s=>`<div class="mut" style="padding:0 8px 6px">مستني: ${esc(s.c||'من غير اسم')} ${s.no?'· '+esc(s.no):''} · ${tm(s.t)} · ${esc(s.by)}</div>`).join('')}`}).join('')}
@@ -1420,7 +1474,7 @@ function recPane(){
   const rq=$('#rq');rq.oninput=e=>{if(e&&e.isComposing)return;const c=caret(rq);keep();r._q=c.v.trim();recPane();caretBack('rq',c)};rq.oncompositionend=()=>rq.oninput();
   document.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{keep();r._q='';recAddCode(b.dataset.ra)});
   if($('#rnw'))$('#rnw').onclick=()=>{keep();r.lines.push({b:'',n:r._q,q:1,c:0,nw:1,s:''});r._q='';recPane()};
-  $('#rscan').onclick=()=>{keep();camFor='rec';$('#cam').value='';$('#cam').click()};
+  $('#rscan').onclick=()=>{keep();camFor='rec';scanCam()};
   document.querySelectorAll('[data-rx]').forEach(b=>b.onclick=()=>{keep();r.lines.splice(+b.dataset.rx,1);recPane()});
   const upd=()=>{$('#rtot').textContent=ar(recTot(r))+' جنيه'};
   document.querySelectorAll('[data-lq]').forEach(i=>i.oninput=()=>{r.lines[+i.dataset.lq].q=Math.max(0,Math.round(toNum(i.value)||0));upd()});
@@ -1431,7 +1485,7 @@ function recPane(){
   if($('#rimg'))$('#rimg').onclick=pick;if($('#rimg0'))$('#rimg0').onclick=pick;
   if($('#rread'))$('#rread').onclick=()=>{keep();if(r.lines.length&&!r._sure){r._sure=1;$('#rread').textContent='هيمسح الأصناف اللي دخلتها، دوس تاني';return}r._sure=0;recRead()};
   if($('#rthumb'))$('#rthumb').onclick=()=>{const w=open('');if(w)w.document.write('<img src="'+r.img+'" style="width:100%">')};
-  document.querySelectorAll('[data-lb]').forEach(b=>b.onclick=()=>{keep();rdLine=+b.dataset.lb;camFor='rec';$('#cam').value='';$('#cam').click()});
+  document.querySelectorAll('[data-lb]').forEach(b=>b.onclick=()=>{keep();rdLine=+b.dataset.lb;camFor='rec';scanCam(1)});
   document.querySelectorAll('[data-unl]').forEach(a=>a.onclick=e=>{e.preventDefault();keep();const l=r.lines[+a.dataset.unl];Object.assign(l,{b:'',n:l.raw,nw:1,s:''});delete l.raw;recPane()});
   $('#rfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{r.img=await shrink(f);if(!r.lines.length&&canAI()){recRead();return}recPane()}catch(x){toast('مقدرتش أفتح الصورة',1)}};
   $('#rsave').onclick=()=>{keep();
@@ -1469,11 +1523,29 @@ function recView(id){
   document.querySelectorAll('[data-rrf]').forEach(b=>b.onclick=()=>{const m=b.dataset.rrf;if(!b.dataset.sure){return confirmTap(b,'متأكد؟ دوس تاني')}put({ref:{t:Date.now(),by:S.servant,m}});toast('اتسجل إنك رجّعتله '+PM[m]+' ✓')});
 }
 // أصناف مستنية سعر (طلبها خادم من البيع أو من أوردر)
+// جولة ٦ بند ٨: «مستني سعر» صفحة لوحدها فيها بحث وسكان وأقسام، والرئيسية فيها العدد بس
 function pendItemsHTML(){const P=ITEMS.filter(i=>i.pend);if(!P.length)return '';
-  return `<h3 style="color:var(--clay)">أصناف مستنية سعر (${ar(P.length)})</h3>`+P.map(i=>`<div class="card" style="padding:8px 10px"><b>${esc(i.n)}</b> <span class="mut">${esc(i.s)}${i.b.startsWith('R')?'':' · باركود '+esc(i.b)}${i.c?' · سعر المورد '+ar(i.c):''}${i.req?' · طلبه '+esc(i.req.by)+(i.req.sup?' · المورد '+esc(i.req.sup):'')+(i.req.c?' · لـ '+esc(i.req.c)+(i.req.ph?' <span dir="ltr">'+esc(i.req.ph)+'</span>':''):''):''}</span>
+  return `<div class="card" style="display:flex;align-items:center;gap:10px"><b style="flex:1;color:var(--clay)">أصناف مستنية سعر: ${ar(P.length)}</b><button class="btn ok" id="pendgo" style="min-height:44px">افتح وسعّر</button></div>`}
+function pendCards(L){return L.map(i=>`<div class="card" style="padding:8px 10px"><b>${esc(i.n)}</b> <span class="mut">${esc(i.s)}${i.b.startsWith('R')?'':' · باركود '+esc(i.b)}${i.c?' · سعر المورد '+ar(i.c):''}${i.req?' · طلبه '+esc(i.req.by)+(i.req.sup?' · المورد '+esc(i.req.sup):'')+(i.req.c?' · لـ '+esc(i.req.c)+(i.req.ph?' <span dir="ltr">'+esc(i.req.ph)+'</span>':''):''):''}</span>
     <div class="bar" style="margin-top:6px">${can('items')?`<input class="inp" data-ip="${esc(i.b)}" inputmode="decimal" placeholder="سعر البيع" value="${i.c?ruleP(i.c):''}" style="text-align:center"><button class="btn ok" data-ipok="${esc(i.b)}">حطّ السعر</button>`:i.c?`<span style="flex:1">السعر المقترح ${ar(ruleP(i.c))} ج</span><input type="hidden" data-ip="${esc(i.b)}" value="${ruleP(i.c)}"><button class="btn ok" data-ipok="${esc(i.b)}">وافق بالسعر ده</button>`:'<span class="mut">مالوش سعر مورد. السعر بيحطه يوسف أو أبونا مارك ماهر.</span>'}</div></div>`).join('')}
-function bindPendItems(){document.querySelectorAll('[data-ipok]').forEach(b=>b.onclick=()=>{const k=b.dataset.ipok,v=toNum($(`[data-ip="${k}"]`).value);if(!(v>0))return toast('اكتب سعر البيع',1);
-  const it=BY[k];it.p=v;delete it.pend;S.pupd=Object.assign(S.pupd||{},{[k]:{p:v,c:it.c||0}});queue('iupd',{b:k,p:v,c:it.c||0});save();render();toast(it.n+': بقى يتباع بـ'+ar(v))})}
+function bindPendItems(after){document.querySelectorAll('[data-ipok]').forEach(b=>b.onclick=()=>{const k=b.dataset.ipok,v=toNum($(`[data-ip="${k}"]`).value);if(!(v>0))return toast('اكتب سعر البيع',1);
+  const it=BY[k];it.p=v;delete it.pend;S.pupd=Object.assign(S.pupd||{},{[k]:{p:v,c:it.c||0}});queue('iupd',{b:k,p:v,c:it.c||0});save();render();if(after)after();toast(it.n+': بقى يتباع بـ'+ar(v))})}
+let pq='',psec='';
+function pendPane(pre){if(pre!=null){pq=String(pre);psec=''}
+  openSheet(`<h2>أصناف مستنية سعر</h2><p class="mut">دوّر بالعربي أو الإنجليزي أو الماركة أو الباركود، أو سكان العلبة نفسها.</p>
+  <div class="bar"><div class="sbox ${pq?'has':''}" style="flex:1"><input class="inp" id="pq" placeholder="مثلاً: مية، water، baraka" value="${esc(pq)}" autocomplete="off" inputmode="search"><button class="clr" id="pqx" aria-label="امسح البحث">✕</button></div><button class="btn cl" id="pscan">سكان 📷</button></div>
+  <div class="chips" id="pchips" style="margin:8px 0"></div><div id="pl"></div>`);
+  const N=40,draw=()=>{const P=ITEMS.filter(i=>i.pend),secs=[...new Set(P.map(i=>i.s))];if(psec&&!secs.includes(psec))psec='';
+    $('#pchips').innerHTML=['',...secs].map(x=>`<button data-ps="${esc(x)}" class="${x===psec?'on':''}">${x?esc(x)+' '+ar(P.filter(i=>i.s===x).length):'الكل '+ar(P.length)}</button>`).join('');
+    document.querySelectorAll('#pchips [data-ps]').forEach(b=>b.onclick=()=>{psec=b.dataset.ps;draw()});
+    const L=P.filter(i=>(!psec||i.s===psec)&&(!pq||pmatch(i,pq)));
+    $('#pl').innerHTML=(L.length?pendCards(L.slice(0,N)):`<p class="mut">${P.length?'مفيش صنف كده مستني سعر.':'مفيش أصناف مستنية سعر ✓'}</p>`)+(L.length>N?`<p class="mut">ظاهر ${ar(N)} من ${ar(L.length)}. اكتب أكتر في البحث أو اختار قسم.</p>`:'');
+    $('#pq').parentElement.classList.toggle('has',!!pq);bindPendItems(draw)};
+  pendPane.draw=draw;draw();
+  const i=$('#pq');i.oninput=e=>{if(e&&e.isComposing)return;pq=i.value.trim();draw()};i.oncompositionend=()=>i.oninput();
+  $('#pqx').onclick=()=>{pq='';i.value='';draw();i.focus()};
+  $('#pscan').onclick=()=>{camFor='pend';scanCam()};
+  if(pq&&BY[pq]?.pend)setTimeout(()=>{const x=$(`[data-ip="${CSS.escape(pq)}"]`);if(x&&x.type!=='hidden')x.focus()},80)}
 function refundsHTML(){const R=recs().filter(r=>r.st!=='no'&&!r.ref&&!unpaid(r));if(!R.length)return '';const by={};R.forEach(r=>{(by[r.payer]=by[r.payer]||[]).push(r)});
   return `<h3>فلوس لازم نرجّعها للخدام</h3><p class="mut">اللي دفعوا للموردين من جيبهم.</p>`+Object.entries(by).map(([n,L])=>`<div class="line"><span class="nm">${esc(n)}<br><span class="mut">${L.map(r=>esc(r.sup)+' '+ar(r.paid)+(r.st==='wait'?' (مستني موافقة)':'')).join('، ')}</span></span><b>${ar(L.reduce((a,r)=>a+r.paid,0))} ج</b></div>`).join('')+'<p class="mut">دوس على الاستلام تحت عشان تعلّم إنك رجّعت الفلوس.</p>'}
 // فكة أول اليوم: بتتكتب الصبح، وبتتطرح في القفلة (المفروض في الدرج = الفكة + كاش النهارده)
@@ -1573,7 +1645,7 @@ function rDay(){if(!isAdmin())return rLeadDay();
   document.querySelectorAll('[data-o2]').forEach(c=>c.onclick=()=>{tab='orders';render();ord=JSON.parse(JSON.stringify(S.orders.find(o=>o.id==c.dataset.o2)));rOrderPane()});
   $('#close').onclick=()=>closePane(L);
   document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>erpExport(b.dataset.ex,L));
-  document.querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>recView(+b.dataset.rv));bindPendItems();
+  document.querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>recView(+b.dataset.rv));if($('#pendgo'))$('#pendgo').onclick=()=>pendPane();bindNotes();
   document.querySelectorAll('[data-rjx]').forEach(b=>b.onclick=()=>{if(!b.dataset.sure){return confirmTap(b,'متأكد؟ دوس تاني')}rejImg(b.dataset.rjx);lastPend=Math.max(0,lastPend-1);render();toast('اتسجل: الفلوس على مسؤولية الخادم')});
   document.querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>{markHand(b.dataset.cf,'pay');orderPayMark(b.dataset.cf,1);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}lastPend=Math.max(0,lastPend-1);render();toast('اتأكد ✓ وراح للتحضير')});
   $('#ua').onclick=()=>userPane(null);document.querySelectorAll('[data-ue]').forEach(b=>b.onclick=()=>userPane(+b.dataset.ue));
@@ -1657,6 +1729,16 @@ function daySummary(){const L=dayList(),sum=f=>L.filter(f).reduce((a,s)=>a+s.tot
     R.length?'استلام بضاعة: '+ar(R.length)+' ('+ar(R.reduce((a,r)=>a+r.paid,0))+' جنيه)':''].filter(Boolean).join('\n')}
 
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;q='';render();scrollTo(0,0)});
+// جولة ٦ بند ٢: السحب بالصباع يمين وشمال بيغيّر التاب (التابات اللي ظاهرة للشخص ده بس).
+// لو السحب حرّك حاجة بتتسحب بالعرض (صفحات البيع، شريط الأقسام، جدول عريض) يبقى ليها هي، مش للتاب
+{let sw=null;const hsc=el=>{for(;el&&el!==document.body;el=el.parentElement){const cs=getComputedStyle(el);if(el.scrollWidth>el.clientWidth+2&&/(auto|scroll)/.test(cs.overflowX))return el}return null};
+ const M=$('#main');
+ M.addEventListener('touchstart',e=>{if(e.touches.length!==1||sheetOn()||tab==='st'){sw=null;return}const t=e.touches[0],sc=hsc(e.target);if(e.target.closest('input,textarea,select,[contenteditable]')){sw=null;return}sw={x:t.clientX,y:t.clientY,t:Date.now(),sc,sl:sc?sc.scrollLeft:0}},{passive:true});
+ M.addEventListener('touchend',e=>{const s0=sw;sw=null;if(!s0||sheetOn()||!S.servant)return;const t=e.changedTouches[0],dx=t.clientX-s0.x,dy=t.clientY-s0.y;
+   if(Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy)||Date.now()-s0.t>700)return;if(s0.sc&&Math.abs(s0.sc.scrollLeft-s0.sl)>2)return;
+   const B=[...document.querySelectorAll('#nav button')].filter(b=>!b.hidden),k=B.findIndex(b=>b.dataset.t===tab);if(k<0)return;
+   // الشاشة من اليمين للشمال: السحب لليمين يروح للتاب اللي بعده (اللي على الشمال)
+   const n=B[k+(dx>0?1:-1)];if(n){n.click();try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}},{passive:true});}
 // USB/Bluetooth scanner types digits fast then Enter
 let buf='',last=0;
 addEventListener('online',()=>pull().then(push));setInterval(()=>{push();},20000);setInterval(()=>{pull()},60000);
@@ -1705,6 +1787,42 @@ function typeCode(msg){
   $('#tcok').onclick=go;$('#tc').onkeydown=e=>{if(e.key==='Enter')go()};
   $('#tcph').onclick=()=>{closeSheet(1);$('#cam').value='';$('#cam').click()};
 }
+// جولة ٦ بند ٩: سكانر لايف. الكاميرا بتفضل مفتوحة، أول ما الباركود يبان بيتقري ويزمّر ويتضاف، وتستنى العلبة اللي بعدها.
+// لو الكاميرا اترفضت أو الموبايل مايدعمهاش: نرجع للصورة زي الأول
+let CAM=null;
+function beep(){try{const a=CAM&&CAM.ac;if(!a)return;const o=a.createOscillator(),g=a.createGain();o.frequency.value=1650;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.09)}catch(_){}try{navigator.vibrate&&navigator.vibrate(40)}catch(_){}}
+function photoScan(){$('#cam').value='';$('#cam').click()}
+async function scanCam(once){
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)||!window.isSecureContext){photoScan();return}
+  if(CAM)stopCam();
+  let ac=null;try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(_){}
+  CAM={ctx:camFor,once:!!once,last:'',lt:0,ac,run:true};const me=CAM;
+  $('#lmsg').textContent='بيفتح الكاميرا…';$('#live').classList.add('on');
+  try{me.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){if(CAM===me){stopCam();toast('الكاميرا مش متاحة، صوّر الباركود بدلها',1);photoScan()}return}
+  if(CAM!==me){me.stream.getTracks().forEach(t=>t.stop());return}
+  const v=$('#lv');v.srcObject=me.stream;try{await v.play()}catch(_){}
+  $('#lmsg').textContent='وجّه الكاميرا على الباركود';
+  let det=null;if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']})}catch(_){}}
+  const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});
+  const loop=async()=>{if(CAM!==me||!me.run)return;let c=null;
+    try{if(v.readyState>=2&&v.videoWidth){
+      if(det){const r=await det.detect(v);if(r[0])c=r[0].rawValue}
+      else{const W=v.videoWidth,H=v.videoHeight,sw=W*.8,sh=H*.45,k=Math.min(1,900/sw);cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);g.drawImage(v,(W-sw)/2,(H-sh)/2,sw,sh,0,0,cv.width,cv.height);c=zxRead(cv)}}}catch(_){}
+    if(c&&CAM===me)hit(me,c);if(CAM===me&&me.run)setTimeout(loop,det?120:180)};
+  loop();
+}
+function hit(me,c){const n=Date.now();if(c===me.last&&n-me.lt<2000)return;me.last=c;me.lt=n;beep();
+  const L=$('#live');L.classList.add('hit');setTimeout(()=>L.classList.remove('hit'),350);
+  camFor=me.ctx;const it=BY[c],keep=!me.once&&it&&!it.pend&&['sell','orders','rec'].includes(me.ctx)&&!(me.ctx==='orders'&&!ord);
+  if(!keep)stopCam();
+  camFor=me.ctx;onCode(c);if(keep)camFor=me.ctx;
+  if(keep&&CAM===me){me.n=(me.n||0)+1;$('#lmsg').textContent='✓ '+it.n+(me.n>1?' · '+ar(me.n)+' لحد دلوقتي':'')}}
+function stopCam(){const me=CAM;CAM=null;$('#live').classList.remove('on','hit');if(!me)return;me.run=false;try{me.stream&&me.stream.getTracks().forEach(t=>t.stop())}catch(_){}try{$('#lv').srcObject=null}catch(_){}try{me.ac&&me.ac.close()}catch(_){}
+  if(me.ctx==='rec')camFor='sell'}
+$('#lok').onclick=()=>stopCam();
+$('#lph').onclick=()=>{const c=CAM?CAM.ctx:camFor;stopCam();camFor=c;photoScan()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'&&CAM)stopCam()});
 $('#cam').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;toast('بقرا الباركود…');
   let code=null;try{code=await readCode(f)}catch(x){}
