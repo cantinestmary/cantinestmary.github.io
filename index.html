@@ -347,7 +347,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-09.1333';
+const APPV='2026-12-09.1530';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -386,7 +386,7 @@ const devName=()=>{const u=navigator.userAgent,m=u.match(/Android[^;)]*;\s*([^;)
 const save=()=>{try{S.cart=cart;S.cn=custName}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){/* الموبايل اتملى: الفويس اللي لسه مااتبعتش بيتشال الأول عشان البيعات تفضل محفوظة */let cut=0;(S.out||[]).forEach(o=>{if(o.type==='note'&&o.data&&o.data.aud){delete o.data.aud;o.data.m=(o.data.m?o.data.m+' – ':'')+'(الفويس اتشال: الموبايل اتملى)';cut=1}});try{if(!cut)throw e;localStorage.setItem(KEY,JSON.stringify(S));toast('الموبايل اتملى، فالفويس اللي لسه مااتبعتش اتشال. البيعات محفوظة',1)}catch(_){toast('مقدرتش أحفظ على الموبايل ده (المساحة مليانة أو تصفح خاص). ماتكملش بيع على الموبايل ده وكلّم يوسف',1)}}};
 // ===== الدور / الطابور (جولة ٤، بند ٩): الرقم بيطلع من الشيت عشان مايتكررش بين الموبايلات =====
 // st: w مستني، c بيتخدم، d خلص، x مشي
-function mergeQ(L){const P=S.out.filter(o=>o.type==='q');const by={};(L||[]).forEach(x=>by[x.id]=x);
+function mergeQ(L){const P=OUT().filter(o=>o.type==='q');const by={};(L||[]).forEach(x=>by[x.id]=x);
   const mine=(S.queue||[]).filter(x=>x.st==='c'&&x.sv===S.servant&&Date.now()-(x.ct||0)<10*60000);
   P.forEach(o=>{const d=o.data;if(d.act==='add'){if(!by[d.id])by[d.id]={id:d.id,n:0,c:d.c,ph:d.ph||'',t:d.t,by:o.by,st:'w',sv:''}}else{const x=by[d.id];if(x)qAct(x,d.act,o.by)}});
   S.queue=Object.values(by).sort((a,b)=>a.t-b.t);
@@ -404,6 +404,8 @@ const qShown=()=>sheetOn()&&!!$('#qpane');
 function qOp(x,act,extra){const was=x.c;qAct(x,act,S.servant);if(act==='call'&&x.c)custName=x.c;if(['done','drop','back'].includes(act)&&was&&custName===was)custName='';save();queue('q',Object.assign({id:x.id,act},extra||{}));if(qShown())qPane();else render()}
 const queue=(type,data)=>{S.out.push({id:type+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),type,data,by:S.servant});save();push()};
 let pushing=false;
+// تصليح ٩ ديسمبر (مراجعة الزراير): رد السيرفر اللي اتطلب قبل ما عملية تترفع مايعرفهاش، فمايمسحهاش من الموبايل. العمليات اللي اترفعت بعد ما الطلب بدأ بتتعامل كأنها لسه مستنية
+let RECENT=[],CUR_T0=0;const OUT=()=>CUR_T0?S.out.concat(RECENT.filter(r=>r.at>=CUR_T0).map(r=>r.o)):S.out;
 async function push(){
   if(!S.api||pushing||(!S.out.length&&!S.errs.length)||navigator.onLine===false){syncPill();return}
   pushing=true;
@@ -413,7 +415,7 @@ async function push(){
   if(!ops.length&&!errs.length){pushing=false;syncPill();return}
   try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify(errs.length?{ops,errs,etok,dev:devName()}:{ops})});const j=await r.json();if(j&&j.env){envStop(j.err);return}
     if(j.ok&&j.errs!=null){const sent=new Set(errs.map(e=>e.t+'|'+e.m));S.errs=S.errs.filter(e=>!sent.has(e.t+'|'+e.m));save()}
-    if(j.ok){if(j.refused&&j.refused.length)toast('الشيت رفض '+ar(j.refused.length)+' عملية: '+j.refused[0].why,1);const d=new Set(j.done);S.out=S.out.filter(o=>!d.has(o.id));S.synced=Date.now();
+    if(j.ok){if(j.refused&&j.refused.length)toast('الشيت رفض '+ar(j.refused.length)+' عملية: '+j.refused[0].why,1);const d=new Set(j.done),now=Date.now();S.out.filter(o=>d.has(o.id)).forEach(o=>RECENT.push({o,at:now}));RECENT=RECENT.filter(r=>now-r.at<180000);S.out=S.out.filter(o=>!d.has(o.id));S.synced=Date.now();
       if(j.queue)mergeQ(j.queue);if(j.locks)setLocks(j.locks);
       if(S.moved&&!S.out.some(o=>o.by===S.moved&&o.type!=='logout')){dropTok(S.moved);S.moved=''}
       (j.tok||[]).forEach(dropTok);save();if((j.tok||[]).includes(S.servant)){toast(gw(S.servant,'لازم تدخل','لازم تدخلي')+' تاني بالرقم السري والنت شغال',1);login()}}
@@ -423,49 +425,49 @@ async function push(){
 let pullBusy=false;
 async function pull(){
   if(!S.api||navigator.onLine===false||pullBusy)return;pullBusy=true;try{await pull2()}finally{pullBusy=false}}
-async function pull2(){
+async function pull2(){const t0=Date.now();
   const tk=S.tok[S.servant]||Object.values(S.tok)[0]||'';
-  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'tok='+encodeURIComponent(tk));const j=await r.json();if(j&&j.env){envStop(j.err);return}if(!j.ok)return;
+  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'tok='+encodeURIComponent(tk));const j=await r.json();CUR_T0=t0;if(j&&j.env){envStop(j.err);return}if(!j.ok)return;
     if(j.pub){
       // التصريح اتقفل أو مفيش تصريح: أسامي الحسابات بس
       if(j.err==='tok'){const n=Object.keys(S.tok).find(k=>S.tok[k]===tk);if(n)dropTok(n)}
       // الخادم دخل من موبايل تاني (جولة ٥): اللي لسه ماترفعش بيترفع الأول، وبعدين الموبايل ده بيخرج
       if(j.err==='moved'){const n=Object.keys(S.tok).find(k=>S.tok[k]===tk);if(n){if(S.out.some(o=>o.by===n&&o.type!=='logout')){S.moved=n;push()}else dropTok(n);
         if(S.servant===n){closeSheet(true);login();toast(n+' '+gw(n,'دخل','دخلت')+' من موبايل تاني، فالموبايل ده خرج',1,5000)}}save();syncPill();return}
-      const pend=new Set(S.out.filter(o=>o.type==='user').map(o=>o.data.n));S.users=j.users.filter(u=>!pend.has(u.n)).concat(S.users.filter(u=>pend.has(u.n)));save();
+      const pend=new Set(OUT().filter(o=>o.type==='user').map(o=>o.data.n));S.users=j.users.filter(u=>!pend.has(u.n)).concat(S.users.filter(u=>pend.has(u.n)));save();
       if(S.servant&&!S.tok[S.servant]){toast(gw(S.servant,'لازم تدخل','لازم تدخلي')+' تاني بالرقم السري والنت شغال',1);login()}
       else if(!S.servant&&$('#rt')&&S.users.length)login();
       syncPill();return}
     if(j.devs||j.alerts){S.devs=j.devs||[];S.alerts=j.alerts||[];S.aerrs=j.errs||[];S.bak=j.bak||null;S.notes=j.notes||[]}
     if(j.queue)mergeQ(j.queue);
-    if('shift' in j&&!S.out.some(o=>o.type==='shift'))S.shift=j.shift?{...j.shift,d:today()}:null;
-    if(j.items.length){const ph={};BASE.forEach(i=>ph[i.b]=i.i);if(j.pics){const keep={};S.out.filter(o=>o.type==='pic'||o.type==='picok').forEach(o=>{const b=o.data.b;if(S.pics&&S.pics[b])keep[b]=S.pics[b]});S.pics={...j.pics,...keep}}ITEMS=j.items.map(i=>({...i,i:picU(i.b)||ph[i.b]||i.i||''}));BY={};ITEMS.forEach(i=>BY[i.b]=i);
-      const po=new Set(S.out.filter(o=>o.type==='item').map(o=>o.data.b)),pu=new Set(S.out.filter(o=>o.type==='iupd').map(o=>o.data.b));
+    if('shift' in j&&!OUT().some(o=>o.type==='shift'))S.shift=j.shift?{...j.shift,d:today()}:null;
+    if(j.items.length){const ph={};BASE.forEach(i=>ph[i.b]=i.i);if(j.pics){const keep={};OUT().filter(o=>o.type==='pic'||o.type==='picok').forEach(o=>{const b=o.data.b;if(S.pics&&S.pics[b])keep[b]=S.pics[b]});S.pics={...j.pics,...keep}}ITEMS=j.items.map(i=>({...i,i:picU(i.b)||ph[i.b]||i.i||''}));BY={};ITEMS.forEach(i=>BY[i.b]=i);
+      const po=new Set(OUT().filter(o=>o.type==='item').map(o=>o.data.b)),pu=new Set(OUT().filter(o=>o.type==='iupd').map(o=>o.data.b));
       S.extra=(S.extra||[]).filter(i=>po.has(i.b));S.extra.forEach(i=>{if(!BY[i.b]){ITEMS.push(i);BY[i.b]=i}});
       S.pupd=Object.fromEntries(Object.entries(S.pupd||{}).filter(([b])=>pu.has(b)));applyPupd()}
     else if(!S.seeded&&isAdmin()&&S.tok[S.servant]){BASE.forEach(i=>S.out.push({id:'item-seed-'+i.b,type:'item',data:i,by:S.servant}));S.seeded=1;save();push()}
-    if(j.recs){S.rrecs=j.recs;const pr=new Set(S.out.filter(o=>o.type==='rec').map(o=>String(o.data.id)));S.recs=(S.recs||[]).filter(r=>pr.has(String(r.id)))}
-    const pend=new Set(S.out.filter(o=>o.type==='order').map(o=>String(o.data.id)));
+    if(j.recs){S.rrecs=j.recs;const pr=new Set(OUT().filter(o=>o.type==='rec').map(o=>String(o.data.id)));S.recs=(S.recs||[]).filter(r=>pr.has(String(r.id)))}
+    const pend=new Set(OUT().filter(o=>o.type==='order').map(o=>String(o.data.id)));
     S.orders=j.orders.map(o=>normOrder({...o,id:Number(o.id)})).filter(o=>!pend.has(String(o.id))).concat(S.orders.filter(o=>pend.has(String(o.id))));
     S.orders.forEach(o=>{if(!pend.has(String(o.id)))OB[o.id]=JSON.stringify(o)});
     if(j.locks)setLocks(j.locks,j.at);oView();
-    if(!S.out.some(o=>o.type==='cevt')){if(Object.keys(j.counts).length)S.counts=j.counts;if(j.countAt)S.countAt=j.countAt;if(j.countN)S.countN=j.countN;if('cevt' in j)mergeCevt(j.cevt)}
+    if(!OUT().some(o=>o.type==='cevt')){if(Object.keys(j.counts).length)S.counts=j.counts;if(j.countAt)S.countAt=j.countAt;if(j.countN)S.countN=j.countN;if('cevt' in j)mergeCevt(j.cevt)}
     // جولة ٧: المبيع من آخر جرد لحد أول النهارده (من السيرفر)، والوصفات
-    if(j.sold){S.sold=j.sold;S.soldFrom=j.soldFrom||0;S.soldDay=j.soldDay||0}if(j.recipes&&!S.out.some(o=>o.type==='recipe'))S.rcp=j.recipes;
-    if(j.closes){const pc=new Set(S.out.filter(o=>o.type==='close').map(o=>o.data.t));S.closes=j.closes.concat((S.closes||[]).filter(c=>pc.has(c.t)))}
+    if(j.sold){S.sold=j.sold;S.soldFrom=j.soldFrom||0;S.soldDay=j.soldDay||0}if(j.recipes&&!OUT().some(o=>o.type==='recipe'))S.rcp=j.recipes;
+    if(j.closes){const pc=new Set(OUT().filter(o=>o.type==='close').map(o=>o.data.t));S.closes=j.closes.filter(c=>!pc.has(c.t)).concat((S.closes||[]).filter(c=>pc.has(c.t)))}
     // جولة ١٠: الفتحة بتتعرف برقمها (تعديل الفكة بيبعت نفس الرقم)
-    if(j.floats){const pf=new Set(S.out.filter(o=>o.type==='float').map(o=>String(o.data.id||o.data.t)));S.floats=j.floats.filter(f=>!pf.has(String(f.id||f.t))).concat((S.floats||[]).filter(f=>pf.has(String(f.id||f.t))))}
-    if(j.ahd){const pa=new Set(S.out.filter(o=>o.type==='ahd').map(o=>String(o.data.sid)));S.ahd=j.ahd.concat((S.ahd||[]).filter(a=>pa.has(String(a.sid))))}
+    if(j.floats){const pf=new Set(OUT().filter(o=>o.type==='float').map(o=>String(o.data.id||o.data.t)));S.floats=j.floats.filter(f=>!pf.has(String(f.id||f.t))).concat((S.floats||[]).filter(f=>pf.has(String(f.id||f.t))))}
+    if(j.ahd){const pa=new Set(OUT().filter(o=>o.type==='ahd').map(o=>String(o.data.sid)));S.ahd=j.ahd.filter(a=>!pa.has(String(a.sid))).concat((S.ahd||[]).filter(a=>pa.has(String(a.sid))))}
     // جولة ١١ بند ٨: فلوس طلعت من الدرج، وتسليمات القفلات آخر ٣٠ يوم، ومدّ الشيفت
-    if(j.douts){const pd=new Set(S.out.filter(o=>o.type==='dout').map(o=>String(o.data.id)));S.douts=j.douts.filter(x=>!pd.has(String(x.id))).concat((S.douts||[]).filter(x=>pd.has(String(x.id))))}
-    if(j.hands30)S.hands30=j.hands30;if(j.drext&&!S.out.some(o=>o.type==='drext'))S.drext=j.drext;
+    if(j.douts){const pd=new Set(OUT().filter(o=>o.type==='dout').map(o=>String(o.data.id)));S.douts=j.douts.filter(x=>!pd.has(String(x.id))).concat((S.douts||[]).filter(x=>pd.has(String(x.id))))}
+    if(j.hands30)S.hands30=j.hands30;if(j.drext&&!OUT().some(o=>o.type==='drext'))S.drext=j.drext;
     if(j.hands)S.rhands=j.hands;
-    if(j.lists){const pl=new Set(S.out.filter(o=>o.type==='lists').map(o=>o.data.k));S.lists=Object.assign({},...Object.entries(j.lists).filter(([k])=>!pl.has(k)).map(([k,v])=>({[k]:v})),Object.fromEntries(Object.entries(S.lists||{}).filter(([k])=>pl.has(k))))}
-    if(j.sales){const voided=new Set(S.out.filter(o=>o.type==='void').map(o=>String(o.data.id)));S.remote=j.sales.filter(s=>!voided.has(String(s.id)))}
-    if(j.users&&j.users.length){const pend=new Set(S.out.filter(o=>o.type==='user').map(o=>o.data.n));S.users=j.users.filter(u=>!pend.has(u.n)).concat(S.users.filter(u=>pend.has(u.n)));if(S.servant&&!me()){login()}}
+    if(j.lists){const pl=new Set(OUT().filter(o=>o.type==='lists').map(o=>o.data.k));S.lists=Object.assign({},...Object.entries(j.lists).filter(([k])=>!pl.has(k)).map(([k,v])=>({[k]:v})),Object.fromEntries(Object.entries(S.lists||{}).filter(([k])=>pl.has(k))))}
+    if(j.sales){const voided=new Set(OUT().filter(o=>o.type==='void').map(o=>String(o.data.id)));S.remote=j.sales.filter(s=>!voided.has(String(s.id)))}
+    if(j.users&&j.users.length){const pend=new Set(OUT().filter(o=>o.type==='user').map(o=>o.data.n));S.users=j.users.filter(u=>!pend.has(u.n)).concat(S.users.filter(u=>pend.has(u.n)));if(S.servant&&!me()){login()}}
     fixNames();S.synced=Date.now();save();if(!sheetOn())bgRender();
   }catch(e){}
-  syncPill();
+  CUR_T0=0;syncPill();
 }
 function syncPill(){const el=$('#sync');if(!S.api){el.textContent='نسخة تجريبية: البيانات على الموبايل ده بس';return}
   const held=[...new Set(S.out.filter(o=>!S.tok[o.by]).map(o=>o.by))];
@@ -684,7 +686,7 @@ const lockSig=()=>Object.entries(S.locks||{}).filter(([id])=>lockOf(id)).map(([i
 function openSheet(h,lock){
   const first=!sheetOn();
   $('#pane').innerHTML=(lock?'':`<div class="shx"><button class="x" id="shx" aria-label="اقفل">✕</button><span id="shw"></span></div>`)+h;
-  $('#sheet').classList.add('on');locked=!!lock;warned=false;
+  $('#sheet').classList.add('on');if(first)$('#pane').scrollTop=0;locked=!!lock;warned=false;
   if(!lock)$('#shx').onclick=()=>closeSheet();
   queueMicrotask(oGate);
   if(first){guard=null;document.body.style.overflow='hidden';if(!lock&&!inHist){try{history.pushState({sheet:1},'');inHist=true}catch(e){}}}
@@ -1317,7 +1319,7 @@ function bindCAdmin(E){if(!$('#capp'))return;
     queue('cevt',{id:E.id,act:'cancel',t:Date.now()});S.cevt=null;S.csec='';save();render();toast('الجرد اتلغى')};
 }
 // بيانات الجرد من الشيت + العمليات اللي لسه ماترفعتش من الموبايل ده
-function mergeCevt(sv){const P=S.out;if(P.some(o=>o.type==='cevt'))return;
+function mergeCevt(sv){const P=OUT();if(P.some(o=>o.type==='cevt'))return;
   if(!sv){if(S.cevt)S.cevt=null;return}
   const E={...sv,secs:{...(sv.secs||{})},counts:{...(sv.counts||{})}};
   P.filter(o=>o.type==='csec'&&o.data.ev==E.id).forEach(o=>{const d=o.data;if(d.act==='free')delete E.secs[d.sec];else if(d.act==='done')E.secs[d.sec]={...(E.secs[d.sec]||{}),by:o.by,done:1,dt:d.t};else E.secs[d.sec]={by:o.by,t:d.t}});
@@ -1688,20 +1690,20 @@ function rStation(){
 let stBusy=false;
 async function pullSt(){
   if(!S.api||navigator.onLine===false||stBusy)return;stBusy=true;try{await pullSt2()}finally{stBusy=false}}
-async function pullSt2(){
+async function pullSt2(){const t0=Date.now();
   const tb0=tab==='sell'?topBar():'';
-  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'st=1&tok='+encodeURIComponent(S.tok[S.servant]||''));const j=await r.json();if(j&&j.env){envStop(j.err);return}if(!j.ok)return;
-    const voided=new Set(S.out.filter(o=>o.type==='void').map(o=>String(o.data.id))),d=today();
+  try{const r=await fetch(S.api+(S.api.includes('?')?'&':'?')+'st=1&tok='+encodeURIComponent(S.tok[S.servant]||''));const j=await r.json();CUR_T0=t0;if(j&&j.env){envStop(j.err);return}if(!j.ok)return;
+    const voided=new Set(OUT().filter(o=>o.type==='void').map(o=>String(o.data.id))),d=today();
     S.remote=(S.remote||[]).filter(s=>s.d!==d).concat(j.sales.filter(s=>!voided.has(String(s.id))));S.rhands=j.hands||[];if('cevt' in j)mergeCevt(j.cevt);fixNames();
     S.hands=(S.hands||[]).filter(h=>Date.now()-h.t<864e5);
-    if(j.queue)mergeQ(j.queue);if('shift' in j&&!S.out.some(o=>o.type==='shift'))S.shift=j.shift?{...j.shift,d:today()}:null;if(j.locks)setLocks(j.locks,j.at);if(j.drext&&!S.out.some(o=>o.type==='drext'))S.drext=j.drext;
+    if(j.queue)mergeQ(j.queue);if('shift' in j&&!OUT().some(o=>o.type==='shift'))S.shift=j.shift?{...j.shift,d:today()}:null;if(j.locks)setLocks(j.locks,j.at);if(j.drext&&!OUT().some(o=>o.type==='drext'))S.drext=j.drext;
     const och=mergeOU(j.ou);if(j.oum&&!pullSt.full){pullSt.full=1;pull().finally(()=>setTimeout(()=>pullSt.full=0,20000))}
     S.synced=Date.now();save();checkPend();if((tab==='st'||tab==='day'||(tab==='count'&&!S.csec)||(tab==='sell'&&topBar()!==tb0)||(tab==='orders'&&(och||lockSig()!==lockSig._l)))&&!sheetOn())bgRender();else rNavBadge();lockSig._l=lockSig();
   }catch(e){}
-  syncPill();
+  CUR_T0=0;syncPill();
 }
 // جولة ٦ بند ٦: الأوردرات اللي اتغيّرت آخر ٣ دقايق بتيجي مع السحب السريع (مش كل الأوردرات)
-function mergeOU(L){if(!L||!L.length)return false;const pend=new Set(S.out.filter(o=>o.type==='order').map(o=>String(o.data.id)));let ch=false;
+function mergeOU(L){if(!L||!L.length)return false;const pend=new Set(OUT().filter(o=>o.type==='order').map(o=>String(o.data.id)));let ch=false;
   L.forEach(o0=>{const o=normOrder({...o0,id:Number(o0.id)}),id=String(o.id);if(pend.has(id))return;const js=JSON.stringify(o);if(OB[o.id]===js)return;
     const k=S.orders.findIndex(x=>String(x.id)===id);if(k>=0){if(JSON.stringify(S.orders[k])===js){OB[o.id]=js;return}S.orders[k]=o}else S.orders.push(o);OB[o.id]=js;ch=true});
   if(ch)oView();return ch}
@@ -2245,6 +2247,8 @@ document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset
    const n=B[k+(dx>0?1:-1)];if(n){n.click();try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}},{passive:true});}
 // USB/Bluetooth scanner types digits fast then Enter
 let buf='',last=0;
+// تصليح ٩ ديسمبر (مراجعة الزراير): خانة الأرقام بتتحدد كلها أول ما تدوس عليها، فاللي هتكتبه يحل محل القديم ومايتلزقش جنبه (١ + ١٠ كانت بتبقى ١٠١)
+document.addEventListener('focusin',e=>{const t=e.target;if(!t||t.tagName!=='INPUT'||!['numeric','decimal'].includes(t.inputMode)||!t.value)return;const sel=()=>{try{if(document.activeElement===t)t.setSelectionRange(0,t.value.length)}catch(x){}};setTimeout(sel,0);setTimeout(sel,80)});
 addEventListener('online',()=>pull().then(push));setInterval(()=>{push();},20000);setInterval(()=>{pull()},60000);
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;const n=Date.now();if(n-last>80)buf='';last=n;const kk=nd(e.key);if(/^\d$/.test(kk))buf+=kk;else if(e.key==='Enter'&&buf.length>=8){onCode(buf);buf=''}});
 // camera: take a photo of the barcode, then read it (several sizes, crops and turns)
