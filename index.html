@@ -371,7 +371,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-10.2346';
+const APPV='2026-12-11.0101';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -690,7 +690,7 @@ const cartTotal=()=>Object.entries(cart).reduce((a,[b,n])=>a+BY[b].p*n,0);
 function rDcart(){const d=$('#dcart');if(!d)return;if(!document.body.classList.contains('sellv')){d.innerHTML='';return}
   const h=document.querySelector('header');d.style.setProperty('--dtop',Math.round((h?h.getBoundingClientRect().bottom:130)+12)+'px');
   const E=Object.entries(cart).filter(([b])=>BY[b]),n=E.reduce((a,[,x])=>a+x,0);
-  d.innerHTML=`<h3>الفاتورة${n?` <span class="mut" style="font-size:14px;font-weight:600">(${ar(n)} صنف)</span>`:''}</h3><div class="dl">${E.map(([b,x])=>`<div class="dli"><b>${esc(BY[b].n)}</b><span class="dq"><button data-dm="${esc(b)}" aria-label="ناقص واحد">−</button><span>${ar(x)}</span><button data-dp="${esc(b)}" aria-label="زيادة واحد">+</button><button data-dx="${esc(b)}" aria-label="شيل الصنف">✕</button></span><span class="dp">${ar(BY[b].p*x)}</span></div>`).join('')||'<p class="mut" style="margin-top:20px;text-align:center">دوس على الصنف أو اعمل سكان بالباركود، وهيظهر هنا.</p>'}</div>
+  const qm=qMine()[0];d.innerHTML=`<h3>الفاتورة${qm?` <span style="color:var(--clay)">رقم ${qNum(qm)}${qm.c?' – '+esc(qm.c):''}</span>`:''}${n?` <span class="mut" style="font-size:14px;font-weight:600">(${ar(n)} صنف)</span>`:''}</h3><div class="dl">${E.map(([b,x])=>`<div class="dli"><b>${esc(BY[b].n)}</b><span class="dq"><button data-dm="${esc(b)}" aria-label="ناقص واحد">−</button><span>${ar(x)}</span><button data-dp="${esc(b)}" aria-label="زيادة واحد">+</button><button data-dx="${esc(b)}" aria-label="شيل الصنف">✕</button></span><span class="dp">${ar(BY[b].p*x)}</span></div>`).join('')||'<p class="mut" style="margin-top:20px;text-align:center">دوس على الصنف أو اعمل سكان بالباركود، وهيظهر هنا.</p>'}</div>
   <div class="dt"><span>الإجمالي</span><span>${ar(cartTotal())} ج</span></div>
   ${n?'<div class="row2"><button class="btn ok" id="dpay" style="min-height:56px;font-size:20px">ادفع</button><button class="btn" id="dclr">امسح</button></div>':'<button class="btn" id="dmine" style="width:100%">بيعاتي النهارده</button>'}
   <p class="dkb">زرار <kbd dir="ltr">Enter</kbd> ادفع · زرار <kbd dir="ltr">Esc</kbd> اقفل النافذة أو امسح البحث</p>`;
@@ -815,8 +815,10 @@ function goBack(){
 {let acc=0,last=0,lstep=0;addEventListener('wheel',e=>{if(!desk())return;const dx=e.deltaX,dy=e.deltaY;if(Math.abs(dx)<=Math.abs(dy)*1.2||!dx)return;
   // شريط الأقسام نفسه: لو لسه يقدر يتحرك في الاتجاه ده نسيبه (RTL: scrollLeft من ٠ لسالب)
   const sc=e.target.closest&&e.target.closest('#chips,.chips,.pager');if(sc){const max=sc.scrollWidth-sc.clientWidth,pos=Math.abs(sc.scrollLeft);if(max>1&&((dx<0&&pos<max-1)||(dx>0&&pos>1)))return}
-  e.preventDefault();if(tab!=='sell'||sheetOn()||q)return;const n=Date.now();if(n-last>250)acc=0;last=n;acc+=dx;
-  if(Math.abs(acc)<60||n-lstep<600)return;lstep=n;const d=acc<0?1:-1;acc=0;deskStep(d)},{passive:false})}
+  // ١١ ديسمبر (يوسف): كان بيقفز قسمين أو أكتر، لأن الماوس باد بيكمّل الحركة لوحده بعد ما الصوابع تترفع.
+  // دلوقتي: السحبة الواحدة (لحد ما الحركة تقف ٢٠٠ مللي ثانية) بتقلب قسم واحد بس، مهما كانت طويلة
+  e.preventDefault();if(tab!=='sell'||sheetOn()||q)return;const n=Date.now();if(n-last>200){acc=0;lstep=0}last=n;if(lstep)return;acc+=dx;
+  if(Math.abs(acc)<60)return;lstep=n;const d=acc<0?1:-1;acc=0;deskStep(d)},{passive:false})}
 function deskStep(d){const B=[...document.querySelectorAll('#chips button')],i=B.findIndex(x=>x.classList.contains('on')),b=B[i+d];if(!b)return;b.click();
   let f=$('#secf');if(!f){f=document.createElement('div');f.id='secf';f.setAttribute('aria-hidden','true');document.body.appendChild(f)}f.textContent=b.textContent;f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
 addEventListener('popstate',()=>{
@@ -829,6 +831,8 @@ addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(CAM){stopCam();retu
 let saleK='',svcPct=10;
 function payPane(){
   if(!S.servant){login();return}
+  // ١١ ديسمبر (يوسف): الاسم بيتكتب مرة واحدة في الدور. لو بتخدم حد من الدور، اسمه بيتحط هنا لوحده
+  {const qm=qMine()[0];if(qm&&qm.c&&!custName.trim())custName=qm.c}
   const k=saleK,E=Object.entries(cart),lp=b=>k==='svc'?svcP(b,svcPct):{p:BY[b].p};
   const full=cartTotal(),tot=E.reduce((a,[b,n])=>a+lp(b).p*n,0),cost=E.reduce((a,[b,n])=>a+(+BY[b].c||0)*n,0),noc=E.filter(([b])=>!(+BY[b].c>0)).length;
   const hasSt=stItems(E.map(([b,n])=>({b,q:n}))).length,ipn=esc(ipName());
@@ -871,9 +875,10 @@ function payPane(){
     if(k==='host')Object.assign(sale,{k:'host',m:'host',val:sale.tot,cost,tot:0,why:w.why,note:w.note});
     if(img)sale.img=img;
     {const oos=items.filter(i=>{const st=stock(i.b);return st!=null&&i.q>st}).map(i=>i.n);if(oos.length)sale.oos=oos}OOK={};
+    const qm=qMine()[0];if(qm){sale.qid=qm.id;if(qm.n)sale.qn=qm.n}
     S.sales.push(sale);save();queue('sale',sale);
     // العميل اللي إنت بتخدمه من الطابور: دوره خلص مع البيعة
-    const qm=qMine()[0];if(qm){qAct(qm,'done');queue('q',{id:qm.id,act:'done',ref:'بيعة '+(sale.no||sale.id)})}
+    if(qm){qAct(qm,'done');queue('q',{id:qm.id,act:'done',ref:'بيعة '+(sale.no||sale.id)})}
     cart={};custName='';saleK='';q='';closeSheet(true);render();
     bigCard(sale,[...new Set(stItems(items).map(i=>stOf(i.b)))])};
   if(k==='host'){bindWhy('hsw','تفاصيل (اختياري)');$('#hsok').onclick=()=>{if(needName())return;const w=whyGet('hsw');if(w)record('host',null,w)}}
@@ -1355,13 +1360,16 @@ function qPane(){const W=qWait(),M=qMine(),O=Q().filter(x=>x.st==='c'&&x.sv!==S.
   ${O.length?`<h3>بيتخدموا دلوقتي</h3>${O.map(x=>card(x,adm?`<button class="btn" data-qb="${x.id}">رجّعه للطابور</button>`:'')).join('')}`:''}
   <p class="mut">الرقم بيطلع من الشيت عشان مايتكررش. لو النت قاطع بيظهر «…» لحد ما يوصل.</p></div>`);
   const f=id=>Q().find(x=>x.id===id);
-  if($('#qnext'))$('#qnext').onclick=()=>{const x=qWait()[0];if(x)qOp(x,'call')};
+  if($('#qnext'))$('#qnext').onclick=()=>{if(qMine().length){toast('خلّص رقم '+qNum(qMine()[0])+' الأول (ادفع أو «خلص ✓» أو «رجّعه للطابور»)',1);return}const x=qWait()[0];if(x)qOp(x,'call')};
   document.querySelectorAll('[data-qd]').forEach(b=>b.onclick=()=>qOp(f(b.dataset.qd),'done'));
   document.querySelectorAll('[data-qb]').forEach(b=>b.onclick=()=>qOp(f(b.dataset.qb),'back'));
   document.querySelectorAll('[data-qx]').forEach(b=>b.onclick=()=>{const x=f(b.dataset.qx);ask('رقم '+qNum(x)+' ('+(x.c||'')+') مشي؟ هيتشال من الطابور',()=>qOp(x,'drop'))});
   custSug('qc',x=>{if(x.ph&&!$('#qph').value)$('#qph').value=phShow(x.ph)});$('#qc').onchange=()=>{const ph=custPh($('#qc').value);if(ph&&!$('#qph').value)$('#qph').value=phShow(ph)};
   $('#qadd').onclick=()=>{const c=$('#qc').value.trim();if(!c)return toast('اكتب اسم العميل',1);const ph=phE164($('#qph').value)||'';
-    const x={id:'q'+Date.now()+Math.random().toString(36).slice(2,5),n:0,c,ph,t:Date.now(),by:S.servant,st:'w',sv:''};S.queue=(S.queue||[]).concat(x);save();queue('q',{id:x.id,act:'add',c,ph,t:x.t});qPane();toast('اتسجل، الرقم جاي من الشيت')};
+    const x={id:'q'+Date.now()+Math.random().toString(36).slice(2,5),n:0,c,ph,t:Date.now(),by:S.servant,st:'w',sv:''};S.queue=(S.queue||[]).concat(x);save();queue('q',{id:x.id,act:'add',c,ph,t:x.t});
+    // ١١ ديسمبر (يوسف): لو مش بتخدم حد، العميل ده بقى معاك على طول (من غير «نادي الجاي»)، واسمه رايح للفاتورة
+    if(!qMine().length&&!qWait().some(y=>y.id!==x.id)){qOp(x,'call');closeSheet(true);render();toast(c+': معاك دلوقتي، اعمل الفاتورة');return}
+    qPane();toast(qMine().length?'اتسجل في الطابور. خلّص رقم '+qNum(qMine()[0])+' الأول':'اتسجل، الرقم جاي من الشيت')};
 }
 // سطر الدور فوق شاشة البيع: كام مستني، وإنت بتخدم مين
 function qBar(){if(!S.servant)return '';const W=qWait(),M=qMine();
