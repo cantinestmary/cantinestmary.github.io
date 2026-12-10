@@ -371,7 +371,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-10.1142';
+const APPV='2026-12-10.1822';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -468,7 +468,7 @@ async function pull2(){const t0=Date.now();
     if(j.items.length){const ph={};BASE.forEach(i=>ph[i.b]=i.i);if(j.pics){const keep={};OUT().filter(o=>o.type==='pic'||o.type==='picok').forEach(o=>{const b=o.data.b;if(S.pics&&S.pics[b])keep[b]=S.pics[b]});S.pics={...j.pics,...keep}}ITEMS=j.items.map(i=>({...i,i:picU(i.b)||ph[i.b]||i.i||''}));BY={};ITEMS.forEach(i=>BY[i.b]=i);
       const po=new Set(OUT().filter(o=>o.type==='item').map(o=>o.data.b)),pu=new Set(OUT().filter(o=>o.type==='iupd').map(o=>o.data.b));
       S.extra=(S.extra||[]).filter(i=>po.has(i.b));S.extra.forEach(i=>{if(!BY[i.b]){ITEMS.push(i);BY[i.b]=i}});
-      S.pupd=Object.fromEntries(Object.entries(S.pupd||{}).filter(([b])=>pu.has(b)));applyPupd()}
+      S.pupd=Object.fromEntries(Object.entries(S.pupd||{}).filter(([b])=>pu.has(b)));applyPupd();seedNew()}
     else if(!S.seeded&&isAdmin()&&S.tok[S.servant]){BASE.forEach(i=>S.out.push({id:'item-seed-'+i.b,type:'item',data:i,by:S.servant}));S.seeded=1;save();push()}
     if(j.recs){S.rrecs=j.recs;const pr=new Set(OUT().filter(o=>o.type==='rec').map(o=>String(o.data.id)));S.recs=(S.recs||[]).filter(r=>pr.has(String(r.id)))}
     const pend=new Set(OUT().filter(o=>o.type==='order').map(o=>String(o.data.id)));
@@ -496,6 +496,8 @@ async function pull2(){const t0=Date.now();
 function syncPill(){const el=$('#sync');if(!S.api){el.textContent='نسخة تجريبية: البيانات على الموبايل ده بس';return}
   const held=[...new Set(S.out.filter(o=>!S.tok[o.by]).map(o=>o.by))];
   el.textContent=S.out.length?ar(S.out.length)+' مستني النت'+(held.length?' ('+held.join('، ')+': لازم يدخل تاني والنت شغال)':''):(navigator.onLine===false?'النت قاطع':'');el.hidden=!el.textContent}
+// أصناف جديدة في items.json مش في الشيت: المسؤول الرئيسي بيبعتها مرة واحدة لكل صنف
+function seedNew(){if(!isSuper()||!S.tok[S.servant]||!BASE.length)return;S.sd=S.sd||{};const po=new Set(OUT().map(o=>o.id));const L=BASE.filter(i=>!BY[i.b]&&!S.sd[i.b]&&!po.has('item-seed-'+i.b));if(!L.length)return;L.forEach(i=>{S.sd[i.b]=1;const it={...i,i:''};S.out.push({id:'item-seed-'+i.b,type:'item',data:it,by:S.servant});ITEMS.push(i);BY[i.b]=i});save();push()}
 let BASE=[];
 function applyPupd(){Object.entries(S.pupd||{}).forEach(([b,v])=>{const it=BY[b];if(it){it.p=v.p;it.c=v.c;delete it.pend}})}
 let ITEMS=[],BY={},tab=(()=>{try{const t=localStorage.getItem(KEY+'-tab');return ['sell','orders','count','day'].includes(t)?t:'sell'}catch(e){return 'sell'}})(),sec='',q='',cart={},ord=null,camFor='sell';
