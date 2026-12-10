@@ -321,6 +321,25 @@ html,body,button,a,input,select,textarea,label,.st,.act{touch-action:manipulatio
 .spr{padding:0 7px 5px!important}.spr .sp{font-size:14px!important;font-weight:800!important}.spr .sp small{font-size:10px!important}
 .spr .add{width:22px!important;height:22px!important;font-size:16px!important}
 .sc{padding:0 3px 3px!important}.sc button{width:28px!important;height:24px!important;font-size:15px!important}.sc span{font-size:12px!important}
+
+/* جولة ١٣ (١٠ ديسمبر): شاشة الماك/اللابتوب. الفاتورة ثابتة على جنب، والقسم كله بيتمرر لتحت، والنوافذ في نص الشاشة. الموبايل زي ما هو */
+#dcart{display:none}
+body.desk.selling{overflow:auto}
+body.desk.sellv main{max-width:none;margin:0;margin-inline-end:376px;padding-inline:20px}
+body.desk.sellv #till{display:none!important}
+body.desk.sellv #dcart{display:flex;flex-direction:column;position:fixed;inset-inline-end:14px;top:var(--dtop,150px);bottom:14px;width:350px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 24px rgba(60,40,20,.10);padding:14px;z-index:4}
+#dcart h3{margin:0 0 6px;font-size:20px}#dcart .dl{flex:1;overflow:auto;margin:0 -4px;padding:0 4px}
+#dcart .dli{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+#dcart .dli b{font-weight:700;font-size:15px;line-height:1.3}#dcart .dq{display:flex;align-items:center;gap:4px}
+#dcart .dq button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:#fff;font-weight:800;padding:0}
+#dcart .dq span{min-width:22px;text-align:center;font-weight:800}#dcart .dp{min-width:58px;text-align:left;font-weight:700}
+#dcart .dt{display:flex;justify-content:space-between;font-size:26px;font-weight:800;margin:10px 0 8px}
+#dcart .dkb{font-size:12px;color:var(--mut);margin:6px 0 0;text-align:center}
+body.desk .dgrid{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));--th:168px;grid-auto-rows:168px;margin-top:4px;padding-bottom:20px}
+body.desk .sheet{align-items:center}
+body.desk .pane{border-radius:20px;max-height:92vh;width:min(600px,94vw)}
+@media (max-height:820px){body.desk .biglogo{width:110px;margin:0 auto 6px}}
+html:has(body.desk),body.desk{overscroll-behavior-x:none}
 </style>
 </head>
 <body>
@@ -336,6 +355,7 @@ html,body,button,a,input,select,textarea,label,.st,.act{touch-action:manipulatio
 </header>
 <main id="main"><p class="mut">بيحمّل الأصناف…</p></main>
 <div class="till" id="till"></div>
+<aside id="dcart" aria-label="الفاتورة"></aside>
 <div class="sheet" id="sheet"><div class="pane" id="pane"></div></div>
 <div class="toast" id="toast"></div>
 <div class="big" id="big"></div>
@@ -351,7 +371,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-10.0959';
+const APPV='2026-12-10.1142';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -513,7 +533,10 @@ const tileImg=it=>it.i?`<img src="${esc(it.i)}" alt="" loading="lazy">`:`<div cl
 const NAVI={day:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',orders:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>'};
 function rNavBadge(){const b=document.querySelector('#nav [data-t=day]');if(!b)return;const n=(canIP()?pendInsta().length:0)+(isAdmin()?instaRefs().length+recs().filter(r=>r.st==='wait').length+(ITEMS.some(i=>i.pend)?1:0)+openResps().length+ahOpen().length+xwLines().length:0);b.innerHTML=NAVI.day+(isAdmin()?'الرئيسية':'الشيفت')+(n?` <span class="nb">${ar(n)}</span>`:'');
   const ob=document.querySelector('#nav [data-t=orders]');if(ob){const m=S.servant?myResp().length+myReqs().length:0;ob.innerHTML=NAVI.orders+'الأوردرات'+(m?` <span class="nb">${ar(m)}</span>`:'')}}
+const DESKQ=matchMedia('(min-width:1000px) and (hover:hover) and (pointer:fine)'),desk=()=>DESKQ.matches;
+try{DESKQ.addEventListener('change',()=>{if(!sheetOn())render()})}catch(_){}
 function render(){
+  document.body.classList.toggle('desk',desk());
   if(tab==='day'&&!isAdmin()&&!isLead())tab='sell';
   if(S.station&&STN[S.station])tab='st';else if(tab==='st')tab='sell';
   // hot fix ٩ ديسمبر: الأبلكيشن لو اتحمّل من الأول (رجوع من صورة، أو الموبايل قفله) بيرجع لنفس التاب
@@ -531,6 +554,7 @@ function render(){
   if(!S.servant&&tab!=='st'){$('#main').insertAdjacentHTML('afterbegin','<button class="btn pri" id="bigin" style="width:100%;min-height:64px;font-size:22px;margin-bottom:12px">ادخل باسمك</button>');$('#bigin').onclick=login}
   if(same)document.querySelectorAll('#main details summary').forEach(x=>{if(openD.has(key(x)))x.parentElement.open=true});
   document.body.classList.toggle('station',tab==='st');wake(tab==='st');
+  document.body.classList.toggle('sellv',desk()&&tab==='sell'&&!cstop);
   rTill();
 }
 function searchBar(ph){return `<div class="bar"><div class="sbox ${q?'has':''}"><input class="inp" id="q" placeholder="${ph}" value="${esc(q)}" autocomplete="off" inputmode="search"><button class="clr" id="qx" aria-label="امسح البحث">✕</button></div><button class="btn cl" id="scan">سكان 📷</button></div>`}
@@ -565,6 +589,11 @@ function rSell(){
     if($('#snew'))$('#snew').onclick=()=>{const d=digits(q),bc=/^\d{8,14}$/.test(d)&&!BY[d]?d:'',nm=bc?'':q.trim();newItem(bc||'R'+Date.now());if(nm)setTimeout(()=>{if($('#nn'))$('#nn').value=nm},50)};
     return;
   }
+  if(desk()){let gi=Math.max(0,groups.findIndex(g=>g.k===sec));
+    $('#main').innerHTML=searchBar('دوّر بالاسم أو الباركود (أو اعمل سكان)')+topBar()+`<div class="chips" id="chips">${groups.map((g,k)=>`<button data-g="${k}" class="${k===gi?'on':''}">${esc(g.t)}</button>`).join('')}</div><div class="sgrid dgrid" id="dgrid">${groups[gi].L.map(stile).join('')}</div>`;
+    bindSearch();bindTop();bindTiles();
+    document.querySelectorAll('#chips button').forEach(b=>b.onclick=()=>{sec=groups[+b.dataset.g].k;window.scrollTo(0,0);render()});
+    document.querySelector('#chips .on')?.scrollIntoView({block:'nearest',inline:'center'});return}
   $('#main').innerHTML=searchBar('دوّر بالاسم أو الباركود')+topBar()+`<div class="chips" id="chips">${groups.map((g,k)=>`<button data-g="${k}">${esc(g.t)}</button>`).join('')}</div><div class="pager" id="pager"></div><div class="dots" id="dots"></div>`;
   bindSearch();bindTop();
   const fg=fitGrid();
@@ -636,7 +665,9 @@ function newItem(code){
 // جولة ٧ بند ٣: المخزون بيقول الصنف خلص → أول دوسة تنبيه، التانية تضيف (يمكن الجرد غلط أو البضاعة وصلت ومااتسجلتش)
 let OOK={};
 function add(b,n=1){if(n>0&&cOpen()){toast('البيع واقف لحد ما الجرد يتعتمد',1);return}if(n>0&&BY[b]&&!OOK[b]){const st=stock(b);if(st!=null&&(cart[b]||0)+n>st){OOK[b]=1;toast(BY[b].n+': المخزون بيقول '+(st>0?'فاضل '+ar(st)+' بس':'إنه خلص')+'. لو موجود قدامك دوس تاني',1,4000);return}}
-  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}cart[b]=(cart[b]||0)+n;if(cart[b]<=0)delete cart[b];if(tab==='sell')render();else rTill()}
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}cart[b]=(cart[b]||0)+n;if(cart[b]<=0)delete cart[b];if(tab==='sell')render();else rTill();
+  // جولة ١٣: لو شاشة الفاتورة مفتوحة (سكان وهي مفتوحة) تتحدّث، وإلا كانت بتفضل قديمة
+  if(tab==='sell'&&sheetOn()&&$('#pane #padd')){if(Object.keys(cart).length)payPane();else closeSheet(true)}}
 const it0=b=>BY[b]?BY[b].n:b;
 // جولة ٧ بند ٩: UPC-A (١٢ رقم) = EAN-13 بصفر في الأول. الآيفون بيقرا ١٣ والأندرويد ١٢
 const normCode=b=>{b=String(b).trim();if(BY[b])return b;if(/^\d{12}$/.test(b))return BY['0'+b]?'0'+b:'0'+b;if(/^0\d{12}$/.test(b)&&BY[b.slice(1)])return b.slice(1);return b};
@@ -653,8 +684,21 @@ function onCode(b){b=normCode(b);
   add(b);toast('اتضاف: '+it.n);
 }
 const cartTotal=()=>Object.entries(cart).reduce((a,[b,n])=>a+BY[b].p*n,0);
+// جولة ١٣: فاتورة الماك الثابتة على جنب (نفس السلة cart، والدفع بنفس شاشة «الفاتورة»)
+function rDcart(){const d=$('#dcart');if(!d)return;if(!document.body.classList.contains('sellv')){d.innerHTML='';return}
+  const h=document.querySelector('header');d.style.setProperty('--dtop',Math.round((h?h.getBoundingClientRect().bottom:130)+12)+'px');
+  const E=Object.entries(cart).filter(([b])=>BY[b]),n=E.reduce((a,[,x])=>a+x,0);
+  d.innerHTML=`<h3>الفاتورة${n?` <span class="mut" style="font-size:14px;font-weight:600">(${ar(n)} صنف)</span>`:''}</h3><div class="dl">${E.map(([b,x])=>`<div class="dli"><b>${esc(BY[b].n)}</b><span class="dq"><button data-dm="${esc(b)}" aria-label="ناقص واحد">−</button><span>${ar(x)}</span><button data-dp="${esc(b)}" aria-label="زيادة واحد">+</button><button data-dx="${esc(b)}" aria-label="شيل الصنف">✕</button></span><span class="dp">${ar(BY[b].p*x)}</span></div>`).join('')||'<p class="mut" style="margin-top:20px;text-align:center">دوس على الصنف أو اعمل سكان بالباركود، وهيظهر هنا.</p>'}</div>
+  <div class="dt"><span>الإجمالي</span><span>${ar(cartTotal())} ج</span></div>
+  ${n?'<div class="row2"><button class="btn ok" id="dpay" style="min-height:56px;font-size:20px">ادفع</button><button class="btn" id="dclr">امسح</button></div>':'<button class="btn" id="dmine" style="width:100%">بيعاتي النهارده</button>'}
+  <p class="dkb">زرار <kbd dir="ltr">Enter</kbd> ادفع · زرار <kbd dir="ltr">Esc</kbd> اقفل النافذة أو امسح البحث</p>`;
+  d.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>add(b.dataset.dm,-1));d.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>add(b.dataset.dp,1));
+  d.querySelectorAll('[data-dx]').forEach(b=>b.onclick=()=>{delete cart[b.dataset.dx];render()});
+  if($('#dpay'))$('#dpay').onclick=payPane;if($('#dmine'))$('#dmine').onclick=mySales;
+  if($('#dclr'))$('#dclr').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){cart={};custName='';render()}else confirmTap(b,'تمسح الفاتورة كلها؟')}}
 function rTill(){
   const n=Object.values(cart).reduce((a,b)=>a+b,0),t=$('#till');
+  rDcart();
   if(tab!=='sell'||document.body.classList.contains('cstop')){t.style.display='none';return}
   t.style.display='flex';
   t.innerHTML=`<div class="sum">${ar(cartTotal())} جنيه<small>${n?ar(n)+' صنف في الفاتورة':'دوس على الصنف يتضاف'}</small></div>${n?'<button class="btn" id="clr">امسح</button><button class="btn ok" id="pay">ادفع</button>':'<button class="btn" id="mine">بيعاتي النهارده</button>'}`;
@@ -764,6 +808,15 @@ function goBack(){
   if(q&&(tab==='sell'||tab==='orders'||tab==='count')){q='';render();return 1}
   while(NAVH.length){const t=NAVH.pop();if(t!==tab&&(t!=='day'||isAdmin()||isLead())){NAVH.back=1;tab=t;render();scrollTo(0,0);NAVH.back=0;return 1}}
   return 0}
+// جولة ١٣ (يوسف ١١:١٣): على الماك السحب بصباعين يمين وشمال كان البراوزر بيفهمه «رجوع» فالأبلكيشن بيقلب التاب.
+// دلوقتي: السحب ده بيقلب الأقسام في البيع، ومابيرجعش في البراوزر. شريط الأقسام نفسه لسه بيتمرر عادي
+{let acc=0,last=0,lstep=0;addEventListener('wheel',e=>{if(!desk())return;const dx=e.deltaX,dy=e.deltaY;if(Math.abs(dx)<=Math.abs(dy)*1.2||!dx)return;
+  // شريط الأقسام نفسه: لو لسه يقدر يتحرك في الاتجاه ده نسيبه (RTL: scrollLeft من ٠ لسالب)
+  const sc=e.target.closest&&e.target.closest('#chips,.chips,.pager');if(sc){const max=sc.scrollWidth-sc.clientWidth,pos=Math.abs(sc.scrollLeft);if(max>1&&((dx<0&&pos<max-1)||(dx>0&&pos>1)))return}
+  e.preventDefault();if(tab!=='sell'||sheetOn()||q)return;const n=Date.now();if(n-last>250)acc=0;last=n;acc+=dx;
+  if(Math.abs(acc)<60||n-lstep<600)return;lstep=n;const d=acc<0?1:-1;acc=0;deskStep(d)},{passive:false})}
+function deskStep(d){const B=[...document.querySelectorAll('#chips button')],i=B.findIndex(x=>x.classList.contains('on')),b=B[i+d];if(!b)return;b.click();
+  let f=$('#secf');if(!f){f=document.createElement('div');f.id='secf';f.setAttribute('aria-hidden','true');document.body.appendChild(f)}f.textContent=b.textContent;f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
 addEventListener('popstate',()=>{
   if(goBack()){exitArm=0;backTrap();return}
   exitArm=Date.now();toast('دوس رجوع تاني عشان تقفل الأبلكيشن',0,2500)});
@@ -898,7 +951,7 @@ function enter(n,pin,mc){
   if(S.api&&(mc||isAdmin()&&pin.length<6)){newPin(true,mc);return}
   afterLogin()}
 // المسؤول بيدخل على الرئيسية على طول، ولو عايز يقف على محطة يغيّرها من زرار اسمه فوق. الخدام بيختاروا
-function afterLogin(){if(!S.hintSw){S.hintSw=1;save();setTimeout(()=>toast('💡 اسحب الشاشة يمين وشمال تنتقل بين التابات، ودوس 📷 على أي صنف تشوف تفاصيله وتغيّر صورته'),900)}
+function afterLogin(){if(!S.hintSw){S.hintSw=1;save();setTimeout(()=>toast(desk()?'💡 دوس على الصنف أو اعمل سكان، وزرار Enter يفتح الدفع. ودوس 📷 على أي صنف تشوف تفاصيله':'💡 اسحب الشاشة يمين وشمال تنتقل بين التابات، ودوس 📷 على أي صنف تشوف تفاصيله وتغيّر صورته'),900)}
   if(isAdmin()){S.station='';tab='day';lastWait=-1;save();render();scrollTo(0,0)}else chooseMode()}
 // تغيير الرقم السري: أي حد لرقمه هو. المسؤول ٦ أرقام على الأقل، والخادم ٤.
 // لازم يتغيّر أول ما الشخص يدخل لو المسؤول هو اللي عمله (عشان محدش يعرف رقم حد)
@@ -2343,7 +2396,10 @@ let buf='',last=0;
 // تصليح ٩ ديسمبر (مراجعة الزراير): خانة الأرقام بتتحدد كلها أول ما تدوس عليها، فاللي هتكتبه يحل محل القديم ومايتلزقش جنبه (١ + ١٠ كانت بتبقى ١٠١)
 document.addEventListener('focusin',e=>{const t=e.target;if(!t||t.tagName!=='INPUT'||!['numeric','decimal'].includes(t.inputMode)||!t.value)return;const sel=()=>{try{if(document.activeElement===t)t.setSelectionRange(0,t.value.length)}catch(x){}};setTimeout(sel,0);setTimeout(sel,80)});
 addEventListener('online',()=>pull().then(push));setInterval(()=>{push();},20000);setInterval(()=>{pull()},60000);
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;const n=Date.now();if(n-last>80)buf='';last=n;const kk=nd(e.key);if(/^\d$/.test(kk))buf+=kk;else if(e.key==='Enter'&&buf.length>=8){onCode(buf);buf=''}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;const n=Date.now();if(n-last>80)buf='';last=n;const kk=nd(e.key);if(/^\d$/.test(kk))buf+=kk;else if(e.key==='Enter'&&buf.length>=8){onCode(buf);buf=''}
+  // جولة ١٣ (الماك): Enter = ادفع، Esc من غير نافذة = يمسح البحث
+  else if(e.key==='Enter'&&desk()&&tab==='sell'&&!sheetOn()&&S.servant&&Object.keys(cart).length&&!['BUTTON','SELECT','A'].includes(e.target.tagName)&&!e.target.closest('.st')){e.preventDefault();payPane()}
+  else if(e.key==='Escape'&&desk()&&tab==='sell'&&!sheetOn()&&q){q='';render()}});
 // camera: take a photo of the barcode, then read it (several sizes, crops and turns)
 async function loadPic(f){
   try{return await createImageBitmap(f,{imageOrientation:'from-image'})}catch(x){}
