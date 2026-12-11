@@ -371,7 +371,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-11.0101';
+const APPV='2026-12-11.0540';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -812,15 +812,18 @@ function goBack(){
   return 0}
 // جولة ١٣ (يوسف ١١:١٣): على الماك السحب بصباعين يمين وشمال كان البراوزر بيفهمه «رجوع» فالأبلكيشن بيقلب التاب.
 // دلوقتي: السحب ده بيقلب الأقسام في البيع، ومابيرجعش في البراوزر. شريط الأقسام نفسه لسه بيتمرر عادي
-{let acc=0,last=0,lstep=0;addEventListener('wheel',e=>{if(!desk())return;const dx=e.deltaX,dy=e.deltaY;if(Math.abs(dx)<=Math.abs(dy)*1.2||!dx)return;
+{let acc=0,last=0,lstep=0,pk=0,mn=0;addEventListener('wheel',e=>{if(!desk())return;const dx=e.deltaX,dy=e.deltaY;if(Math.abs(dx)<=Math.abs(dy)*1.2||!dx)return;
   // شريط الأقسام نفسه: لو لسه يقدر يتحرك في الاتجاه ده نسيبه (RTL: scrollLeft من ٠ لسالب)
   const sc=e.target.closest&&e.target.closest('#chips,.chips,.pager');if(sc){const max=sc.scrollWidth-sc.clientWidth,pos=Math.abs(sc.scrollLeft);if(max>1&&((dx<0&&pos<max-1)||(dx>0&&pos>1)))return}
   // ١١ ديسمبر (يوسف): كان بيقفز قسمين أو أكتر، لأن الماوس باد بيكمّل الحركة لوحده بعد ما الصوابع تترفع.
   // دلوقتي: السحبة الواحدة (لحد ما الحركة تقف ٢٠٠ مللي ثانية) بتقلب قسم واحد بس، مهما كانت طويلة
-  e.preventDefault();if(tab!=='sell'||sheetOn()||q)return;const n=Date.now();if(n-last>200){acc=0;lstep=0}last=n;if(lstep)return;acc+=dx;
-  if(Math.abs(acc)<60)return;lstep=n;const d=acc<0?1:-1;acc=0;deskStep(d)},{passive:false})}
-function deskStep(d){const B=[...document.querySelectorAll('#chips button')],i=B.findIndex(x=>x.classList.contains('on')),b=B[i+d];if(!b)return;b.click();
-  let f=$('#secf');if(!f){f=document.createElement('div');f.id='secf';f.setAttribute('aria-hidden','true');document.body.appendChild(f)}f.textContent=b.textContent;f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
+  // ١١ ديسمبر ١:٠٦ (يوسف «مش سريع»): السحبة التانية كانت بتضيع لو جت والحركة اللي بتكمل لوحدها لسه شغالة.
+  // الحركة اللي بتكمل لوحدها بتهدى بالتدريج؛ لو هديت لأقل من نص أقوى نقطة وبعدين علِيت تاني = صوابعك نزلت تاني = سحبة جديدة
+  e.preventDefault();if(tab!=='sell'||sheetOn()||q)return;const n=Date.now(),a=Math.abs(dx);if(n-last>200){acc=0;lstep=0}last=n;
+  if(lstep){if(a>pk)pk=a;if(a<mn)mn=a;if(n-lstep>120&&mn<pk*.5&&a>Math.max(mn*2.5,mn+6)){lstep=0;acc=0}else return}
+  acc+=dx;if(Math.abs(acc)<40)return;lstep=n;pk=a;mn=a;const d=acc<0?1:-1;acc=0;deskStep(d)},{passive:false})}
+// ١١ ديسمبر ١:٣١ (يوسف): المربع اللي بيطلع باسم القسم في نص الشاشة مالوش لازمة على الماك، اتشال. الشريط فوق كفاية
+function deskStep(d){const B=[...document.querySelectorAll('#chips button')],i=B.findIndex(x=>x.classList.contains('on')),b=B[i+d];if(!b)return;b.click()}
 addEventListener('popstate',()=>{
   if(goBack()){exitArm=0;backTrap();return}
   exitArm=Date.now();toast('دوس رجوع تاني عشان تقفل الأبلكيشن',0,2500)});
