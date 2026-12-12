@@ -33,7 +33,7 @@ button{cursor:pointer}
 header{background:var(--brown);color:#F6EEE2;padding:10px max(4vw,12px) 0;position:sticky;top:0;z-index:5}
 .top{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .top h1{font-size:20px;margin:0;font-weight:800}
-.sync{font-size:12px;opacity:.85;padding:2px 0 4px;text-align:center}
+.sync{font-size:12px;opacity:.85;padding:2px 0 4px;text-align:center}.ipw{display:flex;align-items:center;justify-content:space-between;gap:8px;background:light-dark(#FBEADF,#3a2a20);border:2px solid var(--clay);border-radius:12px;padding:6px 10px;margin:6px 0}.ipw .btn{min-height:42px;padding:0 18px}.nil{font-size:13px;color:var(--mut,#7a6a5c);text-align:center;padding:2px 8px 6px}.nil .lnk{background:none;border:0;color:var(--clay);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0 4px}.sync.warn{opacity:1;background:#B3261E;color:#fff;border-radius:10px;padding:6px 10px;margin:2px 8px 4px;cursor:pointer;font-weight:700}
 .top h1{flex:1}
 .logo{height:46px;width:auto;background:#F6EEE2;border-radius:12px;padding:3px 6px;flex:none}
 .biglogo{display:block;width:min(200px,55vw);margin:4px auto 12px}
@@ -371,7 +371,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-11.0540';
+const APPV='2026-12-12.0938';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -425,8 +425,10 @@ const qWait=()=>Q().filter(x=>x.st==='w');
 const qMine=()=>Q().filter(x=>x.st==='c'&&x.sv===S.servant);
 const qNum=x=>x.n?ar(x.n):'…';
 const qShown=()=>sheetOn()&&!!$('#qpane');
-function qOp(x,act,extra){const was=x.c;qAct(x,act,S.servant);if(act==='call'&&x.c)custName=x.c;if(['done','drop','back'].includes(act)&&was&&custName===was)custName='';save();queue('q',Object.assign({id:x.id,act},extra||{}));if(qShown())qPane();else render()}
-const queue=(type,data)=>{S.out.push({id:type+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),type,data,by:S.servant});save();push()};
+// ١٢ ديسمبر: لما الخادم يرجّع العميل للطابور أو يشيله، سلته بتتمسح (ماتروحش للعميل اللي بعده)
+const clrCart=()=>{if(Object.keys(cart).length){cart={};toast('السلة اتمسحت عشان العميل الجديد',0,2500)}};
+function qOp(x,act,extra){const was=x.c;if(act==='drop'||act==='back'||act==='done')clrCart();qAct(x,act,S.servant);if(act==='call'&&x.c)custName=x.c;if(['done','drop','back'].includes(act)&&was&&custName===was)custName='';save();queue('q',Object.assign({id:x.id,act},extra||{}));if(qShown())qPane();else render()}
+const queue=(type,data)=>{S.out.push({id:type+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),type,data,by:S.servant,at:Date.now()});save();push()};
 let pushing=false;
 // تصليح ٩ ديسمبر (مراجعة الزراير): رد السيرفر اللي اتطلب قبل ما عملية تترفع مايعرفهاش، فمايمسحهاش من الموبايل. العمليات اللي اترفعت بعد ما الطلب بدأ بتتعامل كأنها لسه مستنية
 let RECENT=[],CUR_T0=0;const OUT=()=>CUR_T0?S.out.concat(RECENT.filter(r=>r.at>=CUR_T0).map(r=>r.o)):S.out;
@@ -439,7 +441,7 @@ async function push(){
   if(!ops.length&&!errs.length){pushing=false;syncPill();return}
   try{const r=await fetch(S.api,{method:'POST',body:JSON.stringify(errs.length?{ops,errs,etok,dev:devName()}:{ops})});const j=await r.json();if(j&&j.env){envStop(j.err);return}
     if(j.ok&&j.errs!=null){const sent=new Set(errs.map(e=>e.t+'|'+e.m));S.errs=S.errs.filter(e=>!sent.has(e.t+'|'+e.m));save()}
-    if(j.ok){if(j.refused&&j.refused.length)toast('الشيت رفض '+ar(j.refused.length)+' عملية: '+j.refused[0].why,1);const d=new Set(j.done),now=Date.now();S.out.filter(o=>d.has(o.id)).forEach(o=>RECENT.push({o,at:now}));RECENT=RECENT.filter(r=>now-r.at<180000);S.out=S.out.filter(o=>!d.has(o.id));S.synced=Date.now();
+    if(j.ok){if(j.refused&&j.refused.length){toast('الشيت رفض '+ar(j.refused.length)+' عملية: '+j.refused[0].why,1);const RO={};S.out.forEach(o=>RO[o.id]=o);S.refd=(S.refd||[]).concat(j.refused.map(x=>({id:x.id,why:x.why,at:Date.now(),by:(RO[x.id]||{}).by||'',l:RO[x.id]?opLabel(RO[x.id]):x.id,new:1}))).slice(-30)}const d=new Set(j.done),now=Date.now();S.out.filter(o=>d.has(o.id)).forEach(o=>RECENT.push({o,at:now}));RECENT=RECENT.filter(r=>now-r.at<180000);S.out=S.out.filter(o=>!d.has(o.id));S.synced=Date.now();
       if(j.queue)mergeQ(j.queue);if(j.locks)setLocks(j.locks);
       if(S.moved&&!S.out.some(o=>o.by===S.moved&&o.type!=='logout')){dropTok(S.moved);S.moved=''}
       (j.tok||[]).forEach(dropTok);save();if((j.tok||[]).includes(S.servant)){toast(gw(S.servant,'لازم تدخل','لازم تدخلي')+' تاني بالرقم السري والنت شغال',1);login()}}
@@ -495,7 +497,20 @@ async function pull2(){const t0=Date.now();
 }
 function syncPill(){const el=$('#sync');if(!S.api){el.textContent='نسخة تجريبية: البيانات على الموبايل ده بس';return}
   const held=[...new Set(S.out.filter(o=>!S.tok[o.by]).map(o=>o.by))];
-  el.textContent=S.out.length?ar(S.out.length)+' مستني النت'+(held.length?' ('+held.join('، ')+': لازم يدخل تاني والنت شغال)':''):(navigator.onLine===false?'النت قاطع':'');el.hidden=!el.textContent}
+  // ١٢ ديسمبر: عملية فاتت عليها دقيقتين ومااترفعتش، أو الشيت رفضها = تحذير أحمر واضح، والضغط عليه بيوري القايمة
+  const old=S.out.filter(o=>o.type!=='logout'&&Date.now()-(o.at||opT(o))>120000),rf=(S.refd||[]).filter(x=>x.new);
+  el.textContent=rf.length?'⚠️ الشيت رفض '+ar(rf.length)+' عملية: دوس هنا تشوفها':old.length?'⚠️ '+ar(old.length)+' عملية لسه ما اترفعتش من الموبايل ده'+(held.length?' ('+held.join('، ')+': لازم يدخل تاني والنت شغال)':'')+': دوس هنا':S.out.length?ar(S.out.length)+' مستني النت'+(held.length?' ('+held.join('، ')+': لازم يدخل تاني والنت شغال)':''):(navigator.onLine===false?'النت قاطع':'');
+  el.classList.toggle('warn',!!(rf.length||old.length));el.hidden=!el.textContent;el.onclick=(rf.length||S.out.length)?outPane:null}
+const opT=o=>{const m=String(o.id).match(/-(\d{13})-/);return m?+m[1]:Date.now()};
+const OPN={sale:'بيعة',rec:'استلام فاتورة',order:'أوردر',void:'إلغاء بيعة',close:'قفلة الدرج',shift:'الدرج',float:'فكة الدرج',dout:'فلوس طلعت من الدرج',drext:'فلوس للدرج',hand:'تسليم',item:'صنف',iupd:'تعديل صنف',count:'جرد',csec:'قسم جرد',cevt:'إيفنت الجرد',ahd:'عهدة',note:'ملاحظة',noteok:'ملاحظة',pic:'صورة صنف',picok:'صورة صنف',q:'الدور',user:'حساب',mok:'موافقة',rdone:'خلص',recipe:'وصفة',lists:'قوايم',dev:'جهاز'};
+function opLabel(o){const d=o.data||{};let x=OPN[o.type]||o.type;if(o.type==='sale')x+=(d.no?' '+d.no:'')+(d.tot?' · '+ar(d.tot)+' ج':'')+(d.c?' · '+d.c:'');else if(o.type==='rec')x+=' '+(d.sup||'')+(d.tot?' · '+ar(d.tot)+' ج':'')+(d.addImg?' (صورة)':'');else if(o.type==='order')x+=' '+(d.c||'');else if(o.type==='item'||o.type==='iupd')x+=' '+(d.n||d.b||'');return x}
+function outPane(){const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'دلوقتي':m<60?'من '+ar(m)+' دقيقة':'من '+ar(Math.round(m/60))+' ساعة'};
+  const L=S.out.filter(o=>o.type!=='logout'),R=(S.refd||[]).slice().reverse();
+  openSheet(`<h3>اللي على الموبايل ده ولسه ما وصلش الشيت</h3>${L.length?L.map(o=>`<div class="ipr"><span><b>${esc(opLabel(o))}</b> · ${esc(o.by||'')} · ${ago(o.at||opT(o))}${!S.tok[o.by]?' · <b>لازم '+esc(o.by)+' يدخل تاني والنت شغال</b>':navigator.onLine===false?' · النت قاطع':''}</span></div>`).join('')+'<p class="mut">ماتمسحش الأبلكيشن وماتعملش خروج لحد ما القايمة دي تفضى.</p>':'<p class="mut">مفيش حاجة مستنية ✓</p>'}
+  ${R.length?`<h3>الشيت رفضها (مااتسجلتش)</h3>${R.map(x=>`<div class="ipr"><span><b>${esc(x.l)}</b> · ${esc(x.by)} · ${ago(x.at)}<br>السبب: ${esc(x.why)}</span></div>`).join('')}<p class="mut">اللي اترفض لازم يتسجل تاني بإيدك لو لسه محتاجه، أو كلّم يوسف.</p>`:''}
+  <div class="bar">${L.length?'<button class="btn pri" id="opush">جرّب ترفع تاني</button>':''}${R.length?'<button class="btn" id="orok">شفتها</button>':''}</div>`);
+  if($('#opush'))$('#opush').onclick=()=>{push();setTimeout(()=>{syncPill();if($('#opush'))outPane()},4000);toast('بجرّب أرفع…')};
+  if($('#orok'))$('#orok').onclick=()=>{(S.refd||[]).forEach(x=>delete x.new);save();syncPill();closeSheet()}}
 // أصناف جديدة في items.json مش في الشيت: المسؤول الرئيسي بيبعتها مرة واحدة لكل صنف
 function seedNew(){if(!isSuper()||!S.tok[S.servant]||!BASE.length)return;S.sd=S.sd||{};const po=new Set(OUT().map(o=>o.id));const L=BASE.filter(i=>!BY[i.b]&&!S.sd[i.b]&&!po.has('item-seed-'+i.b));if(!L.length)return;L.forEach(i=>{S.sd[i.b]=1;const it={...i,i:''};S.out.push({id:'item-seed-'+i.b,type:'item',data:it,by:S.servant});ITEMS.push(i);BY[i.b]=i});save();push()}
 let BASE=[];
@@ -667,7 +682,9 @@ function newItem(code){
 // جولة ٧ بند ٣: المخزون بيقول الصنف خلص → أول دوسة تنبيه، التانية تضيف (يمكن الجرد غلط أو البضاعة وصلت ومااتسجلتش)
 let OOK={};
 function add(b,n=1){if(n>0&&cOpen()){toast('البيع واقف لحد ما الجرد يتعتمد',1);return}if(n>0&&BY[b]&&!OOK[b]){const st=stock(b);if(st!=null&&(cart[b]||0)+n>st){OOK[b]=1;toast(BY[b].n+': المخزون بيقول '+(st>0?'فاضل '+ar(st)+' بس':'إنه خلص')+'. لو موجود قدامك دوس تاني',1,4000);return}}
-  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}cart[b]=(cart[b]||0)+n;if(cart[b]<=0)delete cart[b];if(tab==='sell')render();else rTill();
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+  // ١٢ ديسمبر: الصنف اللي اتضاف من الكارت أو السكانر يطلع أول السلة (زراير + و − جوه السلة مابتحركوش)
+  {const v=(cart[b]||0)+n;if(arguments.length<2)delete cart[b];cart[b]=v}if(cart[b]<=0)delete cart[b];if(tab==='sell')render();else rTill();
   // جولة ١٣: لو شاشة الفاتورة مفتوحة (سكان وهي مفتوحة) تتحدّث، وإلا كانت بتفضل قديمة
   if(tab==='sell'&&sheetOn()&&$('#pane #padd')){if(Object.keys(cart).length)payPane();else closeSheet(true)}}
 const it0=b=>BY[b]?BY[b].n:b;
@@ -689,7 +706,7 @@ const cartTotal=()=>Object.entries(cart).reduce((a,[b,n])=>a+BY[b].p*n,0);
 // جولة ١٣: فاتورة الماك الثابتة على جنب (نفس السلة cart، والدفع بنفس شاشة «الفاتورة»)
 function rDcart(){const d=$('#dcart');if(!d)return;if(!document.body.classList.contains('sellv')){d.innerHTML='';return}
   const h=document.querySelector('header');d.style.setProperty('--dtop',Math.round((h?h.getBoundingClientRect().bottom:130)+12)+'px');
-  const E=Object.entries(cart).filter(([b])=>BY[b]),n=E.reduce((a,[,x])=>a+x,0);
+  const E=Object.entries(cart).filter(([b])=>BY[b]).reverse(),n=E.reduce((a,[,x])=>a+x,0);
   const qm=qMine()[0];d.innerHTML=`<h3>الفاتورة${qm?` <span style="color:var(--clay)">رقم ${qNum(qm)}${qm.c?' – '+esc(qm.c):''}</span>`:''}${n?` <span class="mut" style="font-size:14px;font-weight:600">(${ar(n)} صنف)</span>`:''}</h3><div class="dl">${E.map(([b,x])=>`<div class="dli"><b>${esc(BY[b].n)}</b><span class="dq"><button data-dm="${esc(b)}" aria-label="ناقص واحد">−</button><span>${ar(x)}</span><button data-dp="${esc(b)}" aria-label="زيادة واحد">+</button><button data-dx="${esc(b)}" aria-label="شيل الصنف">✕</button></span><span class="dp">${ar(BY[b].p*x)}</span></div>`).join('')||'<p class="mut" style="margin-top:20px;text-align:center">دوس على الصنف أو اعمل سكان بالباركود، وهيظهر هنا.</p>'}</div>
   <div class="dt"><span>الإجمالي</span><span>${ar(cartTotal())} ج</span></div>
   ${n?'<div class="row2"><button class="btn ok" id="dpay" style="min-height:56px;font-size:20px">ادفع</button><button class="btn" id="dclr">امسح</button></div>':'<button class="btn" id="dmine" style="width:100%">بيعاتي النهارده</button>'}
@@ -841,10 +858,10 @@ function payPane(){
   const hasSt=stItems(E.map(([b,n])=>({b,q:n}))).length,ipn=esc(ipName());
   const ln=([b,n])=>{const r=lp(b),it=BY[b];return `<div class="line"><button class="qb" data-x="${esc(b)}" aria-label="شيل الصنف">✕</button><span class="nm">${esc(it.n)}${k==='svc'?`<br><span class="mut">${r.cap?'<b style="color:var(--clay)">بالتكلفة '+ar(r.p)+'</b> (الخصم كان هينزّله تحت التكلفة)':r.nc?'تكلفته مش معروفة: من غير خصم':'<s>'+ar(it.p)+'</s> ← '+ar(r.p)}</span>`:''}</span><button class="qb" data-m="${esc(b)}">−</button><b>${ar(n)}</b><button class="qb" data-p="${esc(b)}">+</button><span class="am">${ar(r.p*n)}</span></div>`};
   openSheet(`<h2>الفاتورة</h2><div class="seg" id="sk" style="margin-bottom:10px">${Object.entries(SK).map(([x,t])=>`<button class="${x===k?'on':''}" data-k="${x}">${t}</button>`).join('')}</div>
-  <input class="inp" id="cn" placeholder="${k==='host'?'الضيافة لمين؟ (الاسم، لازم)':'اسم العميل (لازم)'}" value="${esc(custName)}" autocomplete="off" style="margin:0 0 4px;font-size:19px"><div class="csug" id="cnS"></div><p class="mut" id="cnh" style="margin:0 0 10px">${qMine()[0]&&custName&&custName===qMine()[0].c?'<b>من الدور: رقم '+qNum(qMine()[0])+'</b> · ':''}${hasSt?'الساندويتشات والمشاريب السخنة هتظهر عند المحطات بالاسم ده.':'عشان نعرف البيعة دي بتاعة مين.'}</p>
+  <input class="inp" id="cn" placeholder="${k==='host'?'الضيافة لمين؟ (الاسم، لازم)':'اسم العميل (اختياري للكاش، لازم للإنستا باي)'}" value="${esc(custName)}" autocomplete="off" style="margin:0 0 4px;font-size:19px"><div class="csug" id="cnS"></div><p class="mut" id="cnh" style="margin:0 0 10px">${qMine()[0]&&custName&&custName===qMine()[0].c?'<b>من الدور: رقم '+qNum(qMine()[0])+'</b> · ':''}${hasSt?'الساندويتشات والمشاريب السخنة هتظهر عند المحطات بالاسم ده.':'عشان نعرف البيعة دي بتاعة مين.'}</p>
   ${k==='svc'?`<div class="note"><b>خدمة (خصم خدام):</b> النسبة على الأوردر كله، وكل صنف مايقلّش عن تكلفته. هيتسجل إن ${esc(S.servant)} ${gw(S.servant,'اللي عمل','اللي عملت')} الخصم.</div><div class="qk" id="pcts">${SVC_Q.map(v=>`<button class="btn ${v===svcPct?'ok':''}" data-pct="${v}">${ar(v)}٪</button>`).join('')}</div><input class="inp" id="pcti" type="text" inputmode="numeric" placeholder="أو اكتب النسبة" value="${SVC_Q.includes(svcPct)?'':ar(svcPct)}" style="margin:6px 0">`:''}
   ${k==='host'?'<div class="note"><b>ضيافة:</b> من غير فلوس. المخزون بينقص، وأبونا ويوسف بيشوفوها في «الخدمة والضيافة».</div>':''}
-  ${E.map(ln).join('')}
+  ${E.slice().reverse().map(ln).join('')}
   <button class="btn" id="padd" style="width:100%;margin:6px 0 4px;min-height:46px">➕ ضيف صنف <span class="mut" style="font-weight:400">(الفاتورة مش هتتمسح)</span></button>
   ${k==='svc'?`<div class="tot mut"><span>قبل الخصم</span><span>${ar(full)} جنيه</span></div><div class="tot mut"><span>الخصم</span><span>${ar(full-tot)} جنيه</span></div>`:''}
   <div class="tot"><span>${k==='host'?'قيمتها بسعر البيع':'الإجمالي'}</span><span>${ar(tot)} جنيه</span></div>
@@ -855,7 +872,7 @@ function payPane(){
    <input class="inp" id="given" type="text" inputmode="numeric" dir="rtl" placeholder="أو اكتب المبلغ" style="margin-top:8px;text-align:right;font-size:24px;font-weight:800">
    <div class="tot" id="rest"><span>الباقي للعميل</span><span>—</span></div>
    <button class="btn ok" data-pay="cash" style="width:100%">سجّل البيعة كاش</button></div>
-  <div id="ipw" hidden><h3>إنستا باي: اختار واحدة</h3>
+  <div id="ipw" hidden><h3>إنستا باي: اختار واحدة</h3>${canIP()?`<button class="btn ok" data-pay="instaok" style="width:100%;min-height:58px;font-size:18px;margin-bottom:8px">✓ الفلوس وصلتني: سجّل وأكّد</button><p class="mut">لو شايف التحويل وصل على حسابك دلوقتي. البيعة بتتسجل متأكدة على طول.</p>`:''}
    <label class="btn ok" style="display:flex;width:100%;min-height:58px;justify-content:center;align-items:center;font-size:17px">📷 صوّر التحويل وسلّم دلوقتي<input type="file" accept="image/*" capture="environment" id="ipimg" hidden></label><div style="margin-top:6px">${galBtn('ipimg','صورة التحويل من الصور (سكرين شوت)')}</div>
    <p class="mut">بتسلّم على مسؤوليتك لحد ما ${ipn} يأكد${hasSt?'، والطلب يروح للتحضير على طول':''}. لو التحويل طلع ماوصلش، الفلوس بتبقى ${gw(S.servant,'عليك','عليكي')} زي «اتسلّم من غير فلوس».</p>
    <button class="btn" data-pay="insta" style="width:100%;min-height:52px">استنى تأكيد ${ipn} (ماتسلّمش لسه)</button>
@@ -871,7 +888,9 @@ function payPane(){
   document.querySelectorAll('#sk [data-k]').forEach(b=>b.onclick=()=>{saleK=b.dataset.k;payPane()});
   document.querySelectorAll('[data-pct]').forEach(b=>b.onclick=()=>{svcPct=+b.dataset.pct;payPane()});
   if($('#pcti'))$('#pcti').onchange=e=>{const v=toNum(e.target.value);if(!(v>0&&v<100)){toast('النسبة من ١ لـ ٩٩',1);return}svcPct=Math.round(v);payPane()};
-  const record=(m,img,w)=>{if(needName())return;
+  // ١٢ ديسمبر (يوسف): الاسم اختياري في البيع الكاش، لازم في الإنستا باي والضيافة والأوردرات
+  // ١٢ ديسمبر: صاحب الإنستا باي بيأكد وهو بيبيع (instaok) من غير ما يروح الرئيسية
+  const record=(m0,img,w)=>{const cf=m0==='instaok'&&canIP(),m=m0==='instaok'?'insta':m0;if(m!=='cash'&&needName())return;
     const items=E.map(([b,n])=>{const it=BY[b],r=lp(b),x={b,n:it.n,p:r.p,q:n};if(k==='svc'){x.op=it.p;if(r.cap)x.cap=1;if(r.nc)x.nc=1}if(k==='host'&&+it.c>0)x.c=+it.c;return x});
     const sale={id:Date.now(),t:Date.now(),d:today(),by:S.servant,m,items,tot:items.reduce((a,i)=>a+i.p*i.q,0),c:custName.trim(),no:nextNo()};
     if(k==='svc')Object.assign(sale,{k:'svc',pct:svcPct});
@@ -879,14 +898,14 @@ function payPane(){
     if(img)sale.img=img;
     {const oos=items.filter(i=>{const st=stock(i.b);return st!=null&&i.q>st}).map(i=>i.n);if(oos.length)sale.oos=oos}OOK={};
     const qm=qMine()[0];if(qm){sale.qid=qm.id;if(qm.n)sale.qn=qm.n}
-    S.sales.push(sale);save();queue('sale',sale);
+    S.sales.push(sale);save();queue('sale',sale);if(cf){markHand(sale.id,'pay');markHand(sale.id,'giv')}
     // العميل اللي إنت بتخدمه من الطابور: دوره خلص مع البيعة
     if(qm){qAct(qm,'done');queue('q',{id:qm.id,act:'done',ref:'بيعة '+(sale.no||sale.id)})}
     cart={};custName='';saleK='';q='';closeSheet(true);render();
     bigCard(sale,[...new Set(stItems(items).map(i=>stOf(i.b)))])};
   if(k==='host'){bindWhy('hsw','تفاصيل (اختياري)');$('#hsok').onclick=()=>{if(needName())return;const w=whyGet('hsw');if(w)record('host',null,w)}}
   else{
-    $('#pcash').onclick=()=>{if(needName())return;
+    $('#pcash').onclick=()=>{
       // جولة ١٠: البيع الكاش محتاج الدرج مفتوح
       // ٩ ديسمبر: موبايل لسه داخل ومجابش حالة الدرج من السيرفر، مايقولش «مقفول» ولا يفتح فتحة تانية
       if(!drOpen()&&!S.synced){try{pull()}catch(e){}return toast(navigator.onLine?'لسه بجيب حالة الدرج من السيرفر. استنى ثواني وجرّب تاني':'الموبايل ده لسه ماعرفش حالة الدرج. شغّل النت ثواني أو خد إنستا باي',1,4000)}
@@ -1363,7 +1382,7 @@ function qPane(){const W=qWait(),M=qMine(),O=Q().filter(x=>x.st==='c'&&x.sv!==S.
   ${O.length?`<h3>بيتخدموا دلوقتي</h3>${O.map(x=>card(x,adm?`<button class="btn" data-qb="${x.id}">رجّعه للطابور</button>`:'')).join('')}`:''}
   <p class="mut">الرقم بيطلع من الشيت عشان مايتكررش. لو النت قاطع بيظهر «…» لحد ما يوصل.</p></div>`);
   const f=id=>Q().find(x=>x.id===id);
-  if($('#qnext'))$('#qnext').onclick=()=>{if(qMine().length){toast('خلّص رقم '+qNum(qMine()[0])+' الأول (ادفع أو «خلص ✓» أو «رجّعه للطابور»)',1);return}const x=qWait()[0];if(x)qOp(x,'call')};
+  if($('#qnext'))$('#qnext').onclick=()=>{if(qMine().length){toast('خلّص رقم '+qNum(qMine()[0])+' الأول (ادفع أو «خلص ✓» أو «رجّعه للطابور»)',1);return}const x=qWait()[0];if(x){clrCart();qOp(x,'call')}};
   document.querySelectorAll('[data-qd]').forEach(b=>b.onclick=()=>qOp(f(b.dataset.qd),'done'));
   document.querySelectorAll('[data-qb]').forEach(b=>b.onclick=()=>qOp(f(b.dataset.qb),'back'));
   document.querySelectorAll('[data-qx]').forEach(b=>b.onclick=()=>{const x=f(b.dataset.qx);ask('رقم '+qNum(x)+' ('+(x.c||'')+') مشي؟ هيتشال من الطابور',()=>qOp(x,'drop'))});
@@ -1377,10 +1396,25 @@ function qPane(){const W=qWait(),M=qMine(),O=Q().filter(x=>x.st==='c'&&x.sv!==S.
 // سطر الدور فوق شاشة البيع: كام مستني، وإنت بتخدم مين
 function qBar(){if(!S.servant)return '';const W=qWait(),M=qMine();
   return `<div class="qpill"><span>الدور: ${W.length?ar(W.length)+' مستني':'مفيش حد مستني'}${M.length?' · <b>بتخدم رقم '+M.map(qNum).join(' و')+' ('+esc(M[0].c)+')</b>':''}</span><button id="goq">${W.length&&!M.length?'نادي الجاي':'الطابور'}</button></div>`}
-function topBar(){const H=hands(),L=myInsta(),E=cOpen(),NI=S.servant?noImgRecs().filter(r=>r.by===S.servant):[];
-  return qBar()+(NI.length?`<div class="ipb">${NI.map(r=>`<div class="ipr"><span>🧾 عليك صورة فاتورة ${esc(r.sup)} (${new Date(r.t).toLocaleDateString('ar-EG',{day:'numeric',month:'long'})})</span><button class="btn" data-rv="${r.id}">ضيفها</button></div>`).join('')}</div>`:'')+((L.length||E)?`<div class="ipb">${E?`<div class="ipr"><span>📋 فيه جرد شغال${E.secs&&Object.values(E.secs).some(x=>x.by===S.servant&&!x.done)?': عندك قسم لسه ماخلصش':': خد قسم تعدّه'}</span><button class="btn" id="gocnt">روح للجرد</button></div>`:''}${L.map(s=>{const ok=insOK(H,s);return `<div class="ipr ${ok?'ok':''}"><span><b>${esc(s.c)}</b> · ${ar(s.tot)} ج · ${s.img?'📷 مستني تأكيد '+esc(ipName())+' (اتسلّم على مسؤوليتك)':ok?'<b>✓ الإنستا باي وصل: سلّم الحاجة</b>':'⏳ مستني تأكيد '+esc(ipName())+': ماتسلّمش لسه'}</span>${ok&&!s.img?`<button class="btn ok" data-giv="${s.id}">سلّمت</button>`:''}</div>`}).join('')}</div>`:'')}
-function bindTop(){document.querySelectorAll('.ipb [data-rv]').forEach(b=>b.onclick=()=>recView(+b.dataset.rv));const g=$('#gocnt');if(g)g.onclick=()=>{tab='count';q='';render();scrollTo(0,0)};
-  if($('#goq'))$('#goq').onclick=()=>{const W=qWait();if(W.length&&!qMine().length)qOp(W[0],'call');qPane()};
+// ١٢ ديسمبر (يوسف): كروت تأكيد الإنستا باي، في الرئيسية وفي نافذة من شاشة البيع
+const ipCards=PI=>PI.map(s=>`<div class="stk" style="border-color:var(--clay)"><div class="stkh"><b>${esc(s.c||'من غير اسم')}</b><span>${ar(s.tot)} جنيه</span></div><div class="mut">${s.items.map(i=>ar(i.q)+' '+esc(i.n)).join('، ')}</div><div class="mut">${s.d&&s.d!==today()||!s.d&&dayOf(s.t)!==today()?new Date(s.t).toLocaleDateString('ar-EG')+' ':''}${tm(s.t)} · مع ${esc(s.by)}${s.no?' · رقم '+esc(s.no):''}${s.order?' · دفعة أوردر':''}</div>${s.img?(String(s.img).startsWith('data:')?`<img src="${s.img}" data-iv="${esc(s.img)}" style="max-width:140px;border-radius:8px;margin-top:6px;cursor:zoom-in" alt="صورة التحويل">`:`<button class="btn" data-iv="${esc(s.img)}" style="margin-top:6px">📷 صورة التحويل</button>`):''}<div class="bar" style="margin-top:8px"><button class="btn ok" data-cf="${s.id}" style="flex:1;min-height:52px;font-size:18px">وصلت ✓</button>${s.img&&!s.order?`<button class="btn" data-rjx="${s.id}">ماوصلتش</button>`:`<button class="btn" data-del="${s.id}">ماوصلتش</button>`}</div>${s.img&&!s.order?`<p class="mut">اتسلّم بصورة التحويل. لو ماوصلش، الفلوس هتبقى على ${esc(s.by)} في «اتسلّم من غير فلوس».</p>`:''}</div>`).join('');
+function ipPane(){const PI=pendInsta();if(!PI.length){if(sheetOn()&&$('#pane #ipp'))closeSheet(true);render();return toast('مفيش إنستا باي مستني ✓')}
+  openSheet(`<h3 id="ipp" style="color:var(--clay)">إنستا باي مستني تأكيدك (${ar(PI.length)})</h3><p class="mut">بص على حساب الإنستا باي. لو الفلوس وصلت دوس «وصلت».</p>${ipCards(PI)}`);
+  const again=()=>{render();if(pendInsta().length)ipPane();else{closeSheet(true);render()}};
+  document.querySelectorAll('#pane [data-rjx]').forEach(b=>b.onclick=()=>{if(!b.dataset.sure){return confirmTap(b,'متأكد؟ دوس تاني')}rejImg(b.dataset.rjx);lastPend=Math.max(0,lastPend-1);toast('اتسجل: الفلوس على مسؤولية الخادم');again()});
+  document.querySelectorAll('#pane [data-cf]').forEach(b=>b.onclick=()=>{markHand(b.dataset.cf,'pay');orderPayMark(b.dataset.cf,1);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}lastPend=Math.max(0,lastPend-1);toast('اتأكد ✓');again()});
+  bindVoid(again)}
+function topBar(){const H=hands(),L=myInsta(),E=cOpen(),NI=S.servant?noImgRecs().filter(r=>r.by===S.servant):[],PI=canIP()?pendInsta():[];
+  const LW=canIP()?[]:L.filter(s=>!(insOK(H,s)&&!s.img));
+  // ١٢ ديسمبر (يوسف): بيعات الإنستا اللي مستنية التأكيد سطر واحد صغير بدل سطر لكل بيعة
+  const lwH=LW.length?`<div class="nil">⏳ ${ar(LW.length)} إنستا باي ${LW.length===1?'مستني':'مستنيين'} تأكيد ${esc(ipName())} (${ar(LW.reduce((a,x)=>a+x.tot,0))} ج)${LW.some(x=>!x.img)?': ماتسلّمش لسه':''}</div>`:'';
+  // ١٢ ديسمبر ٩:٢٠ (يوسف): ولا حتى السطر ده في أي حساب. البايع بيعرف من «✓ الإنستا باي وصل: سلّم الحاجة» لما يتأكد
+  return (PI.length?`<div class="ipw"><span>💳 إنستا باي مستني تأكيدك: <b>${ar(PI.length)}</b> · ${ar(PI.reduce((a,x)=>a+(+x.tot||+x.amt||0),0))} ج</span><button class="btn ok" id="ipgo">أكّد</button></div>`:'')+qBar()+(NI.length?`<div class="nil">🧾 ${NI.length===1?'عليك صورة فاتورة '+esc(NI[0].sup):'عليك صور '+ar(NI.length)+' فواتير ('+esc([...new Set(NI.map(r=>r.sup))].join('، '))+')'} <button class="lnk" ${NI.length===1?'data-rv="'+NI[0].id+'"':'id="nilgo"'}>ضيفها</button></div>`:'')+((L.some(s=>insOK(H,s)&&!s.img)||E)?`<div class="ipb">${E?`<div class="ipr"><span>📋 فيه جرد شغال${E.secs&&Object.values(E.secs).some(x=>x.by===S.servant&&!x.done)?': عندك قسم لسه ماخلصش':': خد قسم تعدّه'}</span><button class="btn" id="gocnt">روح للجرد</button></div>`:''}${L.filter(s=>insOK(H,s)&&!s.img).map(s=>{const ok=true;return `<div class="ipr ok"><span><b>${esc(s.c)}</b> · ${ar(s.tot)} ج · ${s.img?'📷 مستني تأكيد '+esc(ipName())+' (اتسلّم على مسؤوليتك)':ok?'<b>✓ الإنستا باي وصل: سلّم الحاجة</b>':'⏳ مستني تأكيد '+esc(ipName())+': ماتسلّمش لسه'}</span>${ok&&!s.img?`<button class="btn ok" data-giv="${s.id}">سلّمت</button>`:''}</div>`}).join('')}</div>`:'')}
+function bindTop(){document.querySelectorAll('.ipb [data-rv],.nil [data-rv]').forEach(b=>b.onclick=()=>recView(+b.dataset.rv));
+  // ١٢ ديسمبر (يوسف): بدل بانر لكل فاتورة، سطر واحد صغير؛ لو أكتر من فاتورة بيفتح قايمتهم
+  if($('#ipgo'))$('#ipgo').onclick=ipPane;
+  if($('#nilgo'))$('#nilgo').onclick=()=>{const NI=noImgRecs().filter(r=>r.by===S.servant);openSheet(`<h3>فواتير عليك صورتها</h3>${NI.map(r=>recCard(r)).join('')}`);document.querySelectorAll('#pane [data-rv]').forEach(b=>b.onclick=()=>recView(+b.dataset.rv))};const g=$('#gocnt');if(g)g.onclick=()=>{tab='count';q='';render();scrollTo(0,0)};
+  if($('#goq'))$('#goq').onclick=()=>{const W=qWait();if(W.length&&!qMine().length){clrCart();qOp(W[0],'call')}qPane()};
   document.querySelectorAll('[data-giv]').forEach(b=>b.onclick=()=>{markHand(b.dataset.giv,'giv');render();toast('تمام ✓')})}
 
 // ===== إيفنت الجرد (الجولة ٣، نمرة ٢) =====
@@ -1766,8 +1800,8 @@ function cancelPane(o,full,why0){
 
 // كارت كبير بعد الدفع: الاسم والرقم عشان الخادم يقولهم للعميل
 function bigCard(sale,sts){const el=$('#big');
-  el.innerHTML=`<div class="bigc"><div class="mut">✓ ${sale.m==='order'?'تسليم أوردر':sale.k==='host'?'الضيافة اتسجلت':'البيعة اتسجلت · '+(sale.k==='svc'?'خدمة '+ar(sale.pct)+'٪ · ':'')+(sale.m==='cash'?'كاش':'إنستا باي'+(sale.img?' بصورة تحويل':''))}</div><b>${esc(sale.c)}</b><div class="no">رقم ${esc(sale.no)}</div>
-  <div>${sale.m==='insta'&&!sale.img?'<b>ماتسلّمش لسه</b>: مستنية تأكيد '+esc(ipName())+(sts.length?'، وبعدين تروح للتحضير':''):sale.img&&!sts.length?'سلّم الحاجة للعميل (على مسؤوليتك لحد التأكيد)':sts.length?'اتبعت '+sts.map(k=>'لل'+STN[k].n.slice(2)).join(' و'):'سلّم الحاجة للعميل'}</div><div class="mut">دوس في أي حتة</div></div>`;
+  el.innerHTML=`<div class="bigc"><div class="mut">✓ ${sale.m==='order'?'تسليم أوردر':sale.k==='host'?'الضيافة اتسجلت':'البيعة اتسجلت · '+(sale.k==='svc'?'خدمة '+ar(sale.pct)+'٪ · ':'')+(sale.m==='cash'?'كاش':'إنستا باي'+(sale.img?' بصورة تحويل':insOK(hands(),sale)?' ✓ اتأكد':''))}</div><b>${esc(sale.c||'من غير اسم')}</b><div class="no">رقم ${esc(sale.no)}</div>
+  <div>${sale.m==='insta'&&!sale.img&&!insOK(hands(),sale)?'<b>ماتسلّمش لسه</b>: مستنية تأكيد '+esc(ipName())+(sts.length?'، وبعدين تروح للتحضير':''):sale.img&&!sts.length?'سلّم الحاجة للعميل (على مسؤوليتك لحد التأكيد)':sts.length?'اتبعت '+sts.map(k=>'لل'+STN[k].n.slice(2)).join(' و'):'سلّم الحاجة للعميل'}</div><div class="mut">دوس في أي حتة</div></div>`;
   el.className='big on';clearTimeout(el._h);el._h=setTimeout(()=>el.className='big',3500);el.onclick=()=>{clearTimeout(el._h);el.className='big'}}
 // ===== محطات التحضير: الساندويتشات والمشاريب السخنة =====
 // الخادم بياخد الطلب والفلوس، والطلب المدفوع بيظهر عند المحطة بالاسم، والمحطة تدوس «اتسلّم»
@@ -1776,10 +1810,11 @@ const stOf=b=>{const sc=BY[b]?.s;return Object.keys(STN).find(k=>STN[k].s.includ
 const stItems=(items,k)=>items.filter(i=>k?stOf(i.b)===k:stOf(i.b));
 let custName='';
 // رقم البيعة: أول حرف من الاسم + عدّاد. جولة ٥: المسؤول اللي داخل من أكتر من موبايل، كل موبايل ليه مية لوحده (ي١، ي١٠١، ي٢٠١) عشان الرقم مايتكررش
-function nextNo(){const d=today(),n=S.servant,base=((S.dn&&S.dn[n])||1)-1;if(!S.nos||S.nos.d!==d||S.nos.u!==n||S.nos.b!==base)S.nos={d,n:0,u:n,b:base};
+// ١٢ ديسمبر: الرقم بيكمّل من آخر رقم النهارده لنفس الخادم، حتى لو رقم الجهاز اتغيّر بعد خروج ودخول (ي٢٠١ ماتبقاش ي١٠١)
+function nextNo(){const d=today(),n=S.servant,base=((S.dn&&S.dn[n])||1)-1;if(!S.nos||S.nos.d!==d||S.nos.u!==n)S.nos={d,n:0,u:n,full:1};
   const num=x=>+String(x).slice(1).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c))||0;
-  const L=dayList().filter(s=>s.by===n&&s.no).map(s=>num(s.no)-base*100).filter(k=>k>0&&k<100);
-  S.nos.n=Math.max(S.nos.n,...L,0)+1;return (n.trim()[0]||'')+ar(base*100+S.nos.n)}
+  const L=dayList().filter(s=>s.by===n&&s.no).map(s=>num(s.no)).filter(k=>k>0);
+  const last=Math.max(S.nos.full?S.nos.n:0,...L,0);S.nos.full=1;S.nos.n=last?last+1:base*100+1;return (n.trim()[0]||'')+ar(S.nos.n)}
 function dayList(){const d=today(),M={};(S.remote||[]).concat(S.sales).forEach(s=>M[s.id]=s);return Object.values(M).filter(s=>s.d===d)}
 // التسليم: آخر علامة لكل (بيعة، محطة) هي اللي بتكسب
 function hands(){const H={};(S.rhands||[]).concat(S.hands||[]).forEach(h=>{const k=h.id+'|'+h.st;if(!H[k]||H[k].t<=h.t)H[k]=h});return H}
@@ -2188,7 +2223,7 @@ function rDay(){if(!isAdmin())return rLeadDay();
   const it={};L.forEach(s=>s.items.forEach(i=>{it[i.n]=(it[i.n]||0)+i.q}));
   const PI=pendInsta(),RW=recs().filter(r=>r.st==='wait').sort((a,b)=>a.t-b.t),RR=recs().filter(r=>r.st==='ok'&&!r.ref);
   const pi=pendItemsHTML(),rf=refundsHTML();
-  const instaHTML=PI.length?(canIP()?`<h3 style="color:var(--clay)">إنستا باي مستني تأكيدك (${ar(PI.length)})</h3><p class="mut">بص على حساب الإنستا باي. لو الفلوس وصلت دوس «وصلت»، والطلب يروح للتحضير.</p>${PI.map(s=>`<div class="stk" style="border-color:var(--clay)"><div class="stkh"><b>${esc(s.c||'من غير اسم')}</b><span>${ar(s.tot)} جنيه</span></div><div class="mut">${s.items.map(i=>ar(i.q)+' '+esc(i.n)).join('، ')}</div><div class="mut">${s.d&&s.d!==today()||!s.d&&dayOf(s.t)!==today()?new Date(s.t).toLocaleDateString('ar-EG')+' ':''}${tm(s.t)} · مع ${esc(s.by)}${s.no?' · رقم '+esc(s.no):''}${s.order?' · دفعة أوردر':''}</div>${s.img?(String(s.img).startsWith('data:')?`<img src="${s.img}" data-iv="${esc(s.img)}" style="max-width:140px;border-radius:8px;margin-top:6px;cursor:zoom-in" alt="صورة التحويل">`:`<button class="btn" data-iv="${esc(s.img)}" style="margin-top:6px">📷 صورة التحويل</button>`):''}<div class="bar" style="margin-top:8px"><button class="btn ok" data-cf="${s.id}" style="flex:1;min-height:52px;font-size:18px">وصلت ✓</button>${s.img&&!s.order?`<button class="btn" data-rjx="${s.id}">ماوصلتش</button>`:`<button class="btn" data-del="${s.id}">ماوصلتش</button>`}</div>${s.img&&!s.order?`<p class="mut">اتسلّم بصورة التحويل. لو ماوصلش، الفلوس هتبقى على ${esc(s.by)} في «اتسلّم من غير فلوس».</p>`:''}</div>`).join('')}`
+  const instaHTML=PI.length?(canIP()?`<h3 style="color:var(--clay)">إنستا باي مستني تأكيدك (${ar(PI.length)})</h3><p class="mut">بص على حساب الإنستا باي. لو الفلوس وصلت دوس «وصلت»، والطلب يروح للتحضير.</p>${ipCards(PI)}`
     :`<div class="note">${ar(PI.length)} إنستا باي مستنيين تأكيد ${esc(S.users.find(u=>u.ip)?.n||'')}.</div>`):'';
   const IR=instaRefs(),OR=openResps(),XW=xwLines(),fl=floatOf(d);
   // فلوس لازم نرجّعها لعملاء: اتسجلت إنها هترجع إنستا باي. يوسف بيحوّلها، أو أي مسؤول يرجّعها كاش من الدرج
