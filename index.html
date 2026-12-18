@@ -353,6 +353,9 @@ html:has(body.desk),body.desk{overscroll-behavior-x:none}
 #prt .pt,#prtm .pt{border-top:1px dashed #000;margin-top:3px;padding-top:3px;font-weight:800;font-size:14px;display:flex;justify-content:space-between}
 #prt .pr,#prtm .pr{display:flex;justify-content:space-between}#prt .pt small,#prtm .pt small{font-weight:600;font-size:11px}#prt .pf,#prtm .pf{text-align:center;margin-top:5px;font-size:11px}
 .lastc{border:1.5px solid var(--line,#ddd);border-radius:14px;padding:10px 12px;margin-top:10px;background:#fff}.lastc .ll{font-size:14px;color:var(--mut,#777)}
+
+/* يوسف ١٨ ديسمبر: زراير الدفع التلاتة باينة تحت على طول، وكل واحد بلونه */
+#pm{position:sticky;bottom:0;background:var(--bg);padding:10px 0 12px;margin-top:8px;z-index:3;box-shadow:0 -8px 12px -10px rgba(0,0,0,.25)}#pm .btn{min-height:56px;font-size:18px}#pcash{background:var(--olive)!important;color:#fff!important}#pins{background:var(--terra)!important;color:#fff!important}#plater{background:transparent!important;color:inherit!important;border:2px solid currentColor!important}
 </style>
 </head>
 <body>
@@ -387,7 +390,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-18.0749';
+const APPV='2026-12-18.0814';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
