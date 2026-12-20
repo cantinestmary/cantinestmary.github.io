@@ -390,7 +390,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-19.0034';
+const APPV='2026-12-20.1843';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -1625,8 +1625,11 @@ function normOrder(o){if(o.lines)return o;const done=o.st==='اتسلّم',rdy=d
   o.pays=o.paid?[{sid:o.sale||o.id,t:o.id,m:o.pm||'cash',amt:tot,by:o.pby||o.by,ok:o.pm==='insta'?0:1}]:[];
   o.refs=[];o.keep=0;delete o.items;delete o.paid;delete o.pm;delete o.pby;delete o.sale;return o}
 const lv=l=>l.p*(l.q-l.x);
-const lWait=l=>l.q-l.x-l.a;   // مستني المورد
-const lReady=l=>l.a-l.h;      // جاهز ولسه ماتسلّمش
+// يوسف ٢٠ ديسمبر: لحد الجرد كل حاجة تتحسب موجودة في الكانتين. مفيش «وصل» ولا «وصل كام» ولا «لسه ماوصلش من المورد».
+// NOARR=0 يرجّع متابعة وصول المورد زي الأول. الاختبار الأوتوماتيك (__QAALL) بيشغّل الطريقة القديمة، وflows43 بيختبر الجديدة.
+let NOARR=window.__QAALL?0:1;
+const lWait=l=>NOARR?0:l.q-l.x-l.a;   // مستني المورد
+const lReady=l=>NOARR?Math.max(0,l.q-l.x-l.h):l.a-l.h;      // جاهز ولسه ماتسلّمش
 const oDue=o=>o.lines.reduce((a,l)=>a+lv(l),0)+(o.keep||0);
 const refSum=o=>(o.refs||[]).reduce((a,r)=>a+r.amt,0);
 const oPaid=o=>o.pays.reduce((a,p)=>a+p.amt,0)-refSum(o);
@@ -1693,7 +1696,7 @@ function rOrders(){
   // المفتوح بيترتب بميعاد الاستلام (الأقرب فوق، واللي مالوش ميعاد في الآخر)، والمقفول الأحدث فوق
   const byDt=(a,b)=>(isISO(a.dt)?a.dt:'9')<(isISO(b.dt)?b.dt:'9')?-1:(isISO(a.dt)?a.dt:'9')>(isISO(b.dt)?b.dt:'9')?1:b.id-a.id;
   $('#main').innerHTML=`<div class="bar"><button class="btn cl" id="new">+ أوردر جديد</button><input class="inp" id="q" placeholder="دوّر باسم العميل أو موبايله" value="${esc(q)}"></div>
-  ${MR.length?`<h3 style="color:var(--clay)">فلوس عليّ أتابعها (${ar(MR.length)})</h3>`+MR.map(o=>`<div class="card" data-o="${o.id}" style="border-color:var(--clay)"><div class="bar" style="justify-content:space-between"><b>${esc(o.c)}</b><b>${ar(oOwe(o))} ج</b></div><div class="mut">${esc(o.resp.how)}${o.resp.when?' · لحد '+esc(whenD(o.resp.when)):''} · ${whyTxt(o.resp)}</div>${o.ph?`<a class="btn" href="${waLink(o.ph,o.c+'، فاضل عليك '+ar(oOwe(o))+' جنيه للكانتين.')}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px">فكّره على الواتساب</a>`:''}</div>`).join(''):''}
+  ${MR.length?`<h3 style="color:var(--clay)">فلوس عليّ أتابعها (${ar(MR.length)})</h3>`+MR.map(o=>`<div class="card" data-o="${o.id}" style="border-color:var(--clay)"><div class="bar" style="justify-content:space-between"><b>${esc(o.c)}</b><b>${ar(oOwe(o))} ج</b></div><div class="mut">${esc(o.resp.how)}${o.resp.when?' · لحد '+esc(whenD(o.resp.when)):''} · ${whyTxt(o.resp)}</div>${o.ph?`<a class="btn" href="${waLink(o.ph,waOwe(o))}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px">فكّره على الواتساب</a>`:''}</div>`).join(''):''}
   ${RQ.length?`<h3>أصناف طلبتها واتسجلت</h3>`+RQ.map(i=>`<div class="card"><b>${esc(i.n)}</b> <span class="mut">بـ ${ar(i.p)} ج${i.req.c?' · لـ '+esc(i.req.c):''}</span><div class="bar" style="margin-top:6px">${i.req.c?`<button class="btn ok" data-rqa="${esc(i.b)}">ضيفه لأوردر ${esc(i.req.c)}</button>`:'<span class="mut" style="flex:1">بقى يتباع ✓</span>'}<button class="btn" data-rqx="${esc(i.b)}">تمام</button></div></div>`).join(''):''}`+
   (G.map(([st,h])=>{const L=S.orders.filter(o=>oSt(o)===st&&f(o)).sort(st==='اتسلّم'||st==='اتلغى'?(a,b)=>b.id-a.id:byDt).slice(0,st==='اتسلّم'||st==='اتلغى'?30:999);return L.length?`<div class="osec">${h}<span>${ar(L.length)}</span></div>`+L.map(card).join(''):''}).join('')||(MR.length||RQ.length?'':`<div class="empty"><b>📋</b>${q?'مفيش أوردر بالاسم ده.':'مفيش أوردرات.'}<br><span class="mut">دوس «+ أوردر جديد» لما عميل يطلب حاجة.</span></div>`));
   $('#new').onclick=()=>{ord={id:Date.now(),c:'',ph:'',lines:[],pays:[],refs:[],keep:0,st:'مستني المورد',by:S.servant||'؟'};rOrderPane()};
@@ -1712,12 +1715,21 @@ function rOrders(){
 // صنف جديد على الأوردر: لو فيه نفس الصنف اتضاف النهارده ولسه ماتسلّمش يزود عليه، غير كده سطر جديد (عشان «زودها دلوقتي» تبان لوحدها)
 function oAdd(o,b){const it=BY[b];if(!it||it.pend)return;const now=Date.now(),d=today(),old=S.orders.some(x=>x.id===o.id);
   const l=o.lines.find(l=>l.b===b&&dayOf(l.t)===d&&l.h===0&&l.x===0);
-  const st=stock(b),have=st!=null?st>(l?l.q:0):(old&&dayOf(o.id)!==d);
-  if(l){l.q++;if(l.a===l.q-1&&have)l.a++}else o.lines.push(o.atCost?{b,n:it.n,p:+it.c>0?+it.c:it.p,op:it.p,pw:1,q:1,a:have?1:0,h:0,x:0,t:now}:{b,n:it.n,p:it.p,q:1,a:have?1:0,h:0,x:0,t:now})}
+  const st=stock(b),have=NOARR||(st!=null?st>(l?l.q:0):(old&&dayOf(o.id)!==d));
+  if(l){l.q++;if(NOARR)l.a=l.q-l.x;else if(l.a===l.q-1&&have)l.a++}else o.lines.push(o.atCost?{b,n:it.n,p:+it.c>0?+it.c:it.p,op:it.p,pw:1,q:1,a:have?1:0,h:0,x:0,t:now}:{b,n:it.n,p:it.p,q:1,a:have?1:0,h:0,x:0,t:now})}
 // رسالة العميل من غير اسم المورد (يوسف ٦ ديسمبر): بيتشال اسم المورد من اسم الصنف
 const SUPW=['دير الأنبا بيشوي','منتجات دير التوماسي','دير التوماسي','التوماسي','بيشوي','السريان','العجايبي','الفؤاد','واسيلي','فانوس','سو جود','النوبارية','الأنبا مقار'];
 const waName=n=>{let x=' '+n+' ';[...new Set(LV('sups').concat(SUPW))].filter(Boolean).sort((a,b)=>b.length-a.length).forEach(w=>{x=x.split('('+w+')').join(' ').split(' '+w+' ').join(' ')});return x.replace(/\s+/g,' ').replace(/\s+([–-])\s+$/,'').trim()||n};
-function waText(o){const L=o.lines.filter(l=>l.q>l.x),ac=o.atCost;return `${o.c}، الفاتورة${ac?' (بسعر الشراء)':''}:\n`+L.map(l=>ac&&l.op&&l.op!==l.p?`${ar(l.q-l.x)} ${waName(l.n)}: ${ar(l.op*(l.q-l.x))} − خصم ${ar((l.op-l.p)*(l.q-l.x))} = ${ar(lv(l))}`:`${ar(l.q-l.x)} ${waName(l.n)}${l.q-l.x>1?' × '+ar(l.p):''}: ${ar(lv(l))}`).join('\n')+(o.keep?`\nمبلغ اتساب عند الإلغاء: ${ar(o.keep)}`:'')+`\n*الإجمالي: ${ar(oDue(o))} جنيه*`+(oPaid(o)>0?`\nاتدفع: ${ar(oPaid(o))}`+(oBal(o)>0?`\n*الباقي: ${ar(oBal(o))} جنيه*`:''):'')}
+function waText(o){const L=o.lines.filter(l=>l.q>l.x),ac=o.atCost;return `${o.c}، الفاتورة${ac?' (بسعر الشراء)':''}:\n`+L.map(l=>ac&&l.op&&l.op!==l.p?`${ar(l.q-l.x)} ${waName(l.n)}: ${ar(l.op*(l.q-l.x))} − خصم ${ar((l.op-l.p)*(l.q-l.x))} = ${ar(lv(l))}`:`${ar(l.q-l.x)} ${waName(l.n)}${l.q-l.x>1?' × '+ar(l.p):''}: ${ar(lv(l))}`).join('\n')+(o.keep?`\nمبلغ اتساب عند الإلغاء: ${ar(o.keep)}`:'')+`\n*الإجمالي: ${ar(oDue(o))} جنيه*`+(oPaid(o)>0?`\nاتدفع: ${ar(oPaid(o))}`+(oBal(o)>0?`\n*الباقي: ${ar(oBal(o))} جنيه*`:' (مدفوع بالكامل)'):'')
+  // يوسف ٢٠ ديسمبر: رقم الإنستا باي لو فيه باقي، وميعاد الاستلام، ورقم الاستلام من غير أسامي
+  +(oBal(o)>0?`\nالتحويل إنستا باي على: ${WA_INSTA}`:'')+(o.dt?`\nالاستلام: ${whenTxt(o.dt,o.tm)} من الكنيسة`:'')+`\nللاستلام والاستفسار: ${WA_PICKUP}`}
+const WA_INSTA='01223110211',WA_PICKUP='01272587920';
+// تذكير «اتسلّم من غير فلوس» و«يدفع بعدين»: نفس شكل رسالة الأوردر (من غير سطور فاضية ولا إيموجي)
+function waOwe(o){return `${o.c}، فاضل عليك *${ar(oOwe(o))} جنيه* للكانتين.\nالتحويل إنستا باي على: ${WA_INSTA}\nللاستفسار: ${WA_PICKUP}`}
+function waLater(s,amt){const L=(s.items||[]).filter(i=>i.q>0);const tot=+s.tot||0;
+  return `${s.c||'سلام'}، حساب الكانتين:\n`+L.map(i=>`${ar(i.q)} ${waName(i.n)}${i.q>1?' × '+ar(i.p):''}: ${ar(Math.round(i.p*i.q*100)/100)}`).join('\n')
+   +`\n*الإجمالي: ${ar(tot)} جنيه*`+(amt<tot?`\nاتدفع: ${ar(Math.round((tot-amt)*100)/100)}\n*الباقي: ${ar(amt)} جنيه*`:'')
+   +`\nالتحويل إنستا باي على: ${WA_INSTA}\nللاستفسار: ${WA_PICKUP}`}
 // حفظ الأوردر (من زرار احفظ، أو تلقائي بعد دفع / تسليم / إلغاء)
 const OTMP=['_q','_orig','_cash','_amt','_insta','_arr','_img','_an','_ed','_phbad','_hq','_lk'];
 // ===== جولة ٥: التعديل بيتبعت «اللي اتغير بس» والسيرفر يحطه على آخر نسخة =====
@@ -1786,14 +1798,14 @@ function rOrderPane(){
   const o=normOrder(ord);if(o._orig==null){if(phE164(o.ph))o.ph=phE164(o.ph);o.wu=o.wu||'';o.tm=o.tm||'';o._orig=JSON.stringify(o)}
   const res=o._q?qGrp(ITEMS.filter(i=>!i.pend&&!isRaw(i)&&match(i,o._q))).slice(0,80):[],old=S.orders.some(x=>x.id===o.id),d=today();
   const bal=oBal(o),due=oDue(o),paid=oPaid(o),cr=credit(custKey(o));
-  const readyAmt=Math.max(0,o.lines.reduce((a,l)=>a+l.p*l.a,0)+(o.keep||0)-paid);
+  const readyAmt=Math.max(0,o.lines.reduce((a,l)=>a+l.p*(lReady(l)+l.h),0)+(o.keep||0)-paid);
   const oth=custKey(o)?S.orders.filter(x=>x.id!==o.id&&custKey(x)===custKey(o)&&!['اتسلّم','اتلغى'].includes(oSt(x))):[];
   const split=old&&o.lines.some(l=>dayOf(l.t)===d)&&o.lines.some(l=>dayOf(l.t)!==d);
   // كل صنف: حالة واحدة بلون (في الكانتين / لسه ماوصلش من المورد / اتسلّم)، وزرار واحد «وصل». التصليح جوه «⋯ تعديل»
   const line=(l,k)=>{const live=l.q-l.x,wt=lWait(l),rd=lReady(l),hn=l.h,many=live>1;
     const tags=[hn>0?`<span class="tag">اتسلّم${hn<live||many?' '+ar(hn):''}</span>`:'',rd>0?`<span class="tag ok">في الكانتين${many?' '+ar(rd):''}</span>`:'',wt>0?`<span class="tag wt">لسه ماوصلش من المورد${many?' '+ar(wt):''}</span>`:'',l.x?`<span class="tag">اتلغى ${ar(l.x)}</span>`:''].filter(Boolean).join(' ');
-    return `<div class="card" style="padding:8px 10px"><div class="bar"><span class="nm" style="flex:1"><b>${esc(l.n)}</b> <span class="mut">${o.atCost&&l.op?(l.op!==l.p?`<s>${ar(l.op)}</s> ← `:'')+ar(l.p)+' ج'+(l.op!==l.p?` (خصم ${ar(l.op-l.p)})`:' <b class="low">مالوش سعر شراء، اكتبه</b>'):ar(l.p)+' ج'}</span>${o.atCost&&isAdmin()&&l.h===0?`<br><input autocomplete="off" class="inp" data-ocp="${k}" inputmode="decimal" dir="rtl" value="${l.p}" style="width:110px;min-height:34px;padding:2px 8px;font-size:15px" aria-label="سعر الشراء">`:''}</span>${l.h===0&&l.x===0?`<button class="qb" data-m="${k}">−</button><b>${ar(l.q)}</b><button class="qb" data-p="${k}">+</button>`:`<b>${ar(live)}</b>`}<span class="am">${ar(lv(l))}</span></div>
-    <div class="bar" style="margin-top:4px;flex-wrap:wrap;gap:6px"><span style="flex:1">${tags}</span>${wt>0&&old&&o._arr!==k?`<button class="btn ok" data-arv="${k}" style="min-height:38px;padding:0 18px">وصل</button>`:''}${hn<live&&o._ed!==k?`<button class="btn" data-ed="${k}" style="min-height:38px;padding:0 12px">✏️ صلّح حالته</button>`:''}</div>
+    return `<div class="card" style="padding:8px 10px"><div class="bar"><span class="nm" style="flex:1"><b>${esc(l.n)}</b> <span class="mut">${o.atCost&&l.op?(l.op!==l.p?`<s>${ar(l.op)}</s> ← `:'')+ar(l.p)+' ج'+(l.op!==l.p?` (خصم ${ar(l.op-l.p)})`:(isAdmin()?' <b class="low">مالوش سعر شراء، اكتبه</b>':'')):ar(l.p)+' ج'}</span>${o.atCost&&isAdmin()&&l.h===0?`<br><input autocomplete="off" class="inp" data-ocp="${k}" inputmode="decimal" dir="rtl" value="${l.p}" style="width:110px;min-height:34px;padding:2px 8px;font-size:15px" aria-label="سعر الشراء">`:''}</span>${l.h===0&&l.x===0?`<button class="qb" data-m="${k}">−</button><b>${ar(l.q)}</b><button class="qb" data-p="${k}">+</button>`:`<b>${ar(live)}</b>`}<span class="am">${ar(lv(l))}</span></div>
+    <div class="bar" style="margin-top:4px;flex-wrap:wrap;gap:6px"><span style="flex:1">${tags}</span>${wt>0&&old&&o._arr!==k?`<button class="btn ok" data-arv="${k}" style="min-height:38px;padding:0 18px">وصل</button>`:''}${!NOARR&&hn<live&&o._ed!==k?`<button class="btn" data-ed="${k}" style="min-height:38px;padding:0 12px">✏️ صلّح حالته</button>`:''}</div>
     ${o._arr===k?`<div class="bar" style="margin-top:6px"><span style="flex:1">وصل كام من ${ar(wt)}؟</span><button class="qb" id="arm">−</button><b id="arn" style="min-width:28px;text-align:center">${ar(o._an)}</b><button class="qb" id="arp">+</button><button class="btn ok" id="arok">تمام</button></div>`:''}
     ${o._ed===k?`<div class="note" style="margin-top:6px">لو حالة الصنف اتكتبت غلط وقت الأوردر (موجود ولا لسه هييجي). ده مش إلغاء: الإلغاء من «العميل لغى».<button class="btn" data-tg="${k}" style="width:100%;margin-top:6px">${wt>0?'الصنف ده موجود في الكانتين':'الصنف ده مش موجود، لسه هييجي من المورد'}</button><a href="#" data-ed="${k}" class="mut" style="display:block;margin-top:6px">رجوع</a></div>`:''}</div>`};
   const grp=(L,h)=>L.length?(h?`<h3>${h}</h3>`:'')+L.map(([l,k])=>line(l,k)).join(''):'';
@@ -1837,7 +1849,7 @@ function rOrderPane(){
   if($('#oat'))$('#oat').onchange=e=>{const on=e.target.checked;o.atCost=on?1:0;o.lines.forEach(l=>{if(l.h>0)return;if(on){if(l.op==null)l.op=l.p;const c=+(BY[l.b]?.c)||0;if(c>0)l.p=c;l.pw=1}else if(l.op!=null)l.p=l.op});rOrderPane()};
   document.querySelectorAll('[data-ocp]').forEach(x=>x.onchange=()=>{const l=o.lines[+x.dataset.ocp],v=toNum(x.value);if(!l||!(v>=0))return toast('اكتب رقم',1);if(l.op==null)l.op=l.p;l.p=v;l.pw=1;rOrderPane()});
   document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{oAdd(o,b.dataset.a);toast('اتضاف: '+BY[b.dataset.a].n);rOrderPane()});
-  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const l=o.lines[+b.dataset.p];l.q++;if(l.a===l.q-1&&l.a>0)l.a++;rOrderPane()});
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const l=o.lines[+b.dataset.p];l.q++;if(NOARR)l.a=l.q-l.x;else if(l.a===l.q-1&&l.a>0)l.a++;rOrderPane()});
   document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const k=+b.dataset.m,l=o.lines[k];l.q--;l.a=Math.min(l.a,l.q);if(!l.q)o.lines.splice(k,1);rOrderPane()});
   document.querySelectorAll('[data-tg]').forEach(a=>a.onclick=e=>{e.preventDefault();const l=o.lines[+a.dataset.tg];l.a=lWait(l)>0?l.q-l.x:l.h;delete o._ed;rOrderPane()});
   document.querySelectorAll('[data-ed]').forEach(a=>a.onclick=e=>{e.preventDefault();const k=+a.dataset.ed;if(o._ed===k)delete o._ed;else o._ed=k;rOrderPane()});
@@ -2405,7 +2417,7 @@ function rDay(){if(!isAdmin())return rLeadDay();
   const IR=instaRefs(),OR=openResps(),XW=xwLines(),fl=floatOf(d);
   // جولة ١٥: «يدفع بعدين» اللي لسه ماتدفعتش. أحمر من تاني يوم
   const LO=laterOpen(),loLate=LO.some(laterLate),loP=lpaid();
-  const loHTML=LO.length?`<h3 style="color:var(--clay)">فلوس لسه ماجتش (${ar(LO.length)})</h3>`+LO.map(s=>{const late=laterLate(s),amt=Math.round(((+s.tot||0)-(loP[s.id]||0))*100)/100;return `<div class="stk" style="border-color:${late?'var(--clay)':'var(--line)'}"><div class="stkh"><b>${esc(s.c||'عميل')}</b><span>${ar(amt)} جنيه</span></div><div class="mut">${s.ph?'<a dir="ltr" href="'+esc(waLink(s.ph,'سلام، بخصوص حساب الكانتين: '+ar(amt)+' جنيه'))+'" target="_blank">'+esc(phShow(s.ph))+'</a> · ':''}${esc(s.items.map(i=>ar(i.q)+' '+i.n).join('، '))} · باعها ${esc(s.by)} · ${esc(s.d===today()?'النهارده '+tm(s.t):new Date(s.t).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'numeric'}))}${late?' · <b style="color:var(--clay)">عدّى عليها يوم</b>':''}</div>
+  const loHTML=LO.length?`<h3 style="color:var(--clay)">فلوس لسه ماجتش (${ar(LO.length)})</h3>`+LO.map(s=>{const late=laterLate(s),amt=Math.round(((+s.tot||0)-(loP[s.id]||0))*100)/100;return `<div class="stk" style="border-color:${late?'var(--clay)':'var(--line)'}"><div class="stkh"><b>${esc(s.c||'عميل')}</b><span>${ar(amt)} جنيه</span></div><div class="mut">${s.ph?'<a dir="ltr" href="'+esc(waLink(s.ph,waLater(s,amt)))+'" target="_blank">'+esc(phShow(s.ph))+'</a> · ':''}${esc(s.items.map(i=>ar(i.q)+' '+i.n).join('، '))} · باعها ${esc(s.by)} · ${esc(s.d===today()?'النهارده '+tm(s.t):new Date(s.t).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'numeric'}))}${late?' · <b style="color:var(--clay)">عدّى عليها يوم</b>':''}</div>
     <div class="row2" style="margin-top:6px"><button class="btn ok" data-lpc="${s.id}">دفع كاش</button><button class="btn" data-lpi="${s.id}">دفع إنستا باي</button></div></div>`}).join(''):'';
   // فلوس لازم نرجّعها لعملاء: اتسجلت إنها هترجع إنستا باي. يوسف بيحوّلها، أو أي مسؤول يرجّعها كاش من الدرج
   const irName=x=>x.o?x.o.c:x.s.c||'عميل',irPh=x=>x.o?x.o.ph:'';
