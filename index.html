@@ -467,7 +467,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-22.0006';
+const APPV='2026-12-22.0124';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -651,8 +651,9 @@ const sold=b=>S.sales.reduce((a,s)=>a+(s.items.find(i=>i.b===b)?.q||0),0);
 // جولة ١١ بند ٦ (يوسف وافق): استلام من مورد معروف، كل أصنافه متسجلة وبنفس سعر المورد المتسجل = يدخل المخزون على طول ويتباع. الموافقة بتفضل على الفلوس بس
 const knownSup=n=>!!n&&(LV('sups').includes(n)||recs().some(r=>r.st==='ok'&&r.sup===n));
 const hasImg=r=>!!(r&&(r.img||/^(https?:|data:)/.test(r.url||'')));
-const noImgWhy=r=>hasImg(r)?'':(r.noimg||String(r.url||'').replace(/^الفاتورة ناقصة:\s*/,''));
-const noImgRecs=()=>recs().filter(r=>r.st!=='no'&&!hasImg(r));
+const noImgWhy=r=>hasImg(r)?'':(r.noimg||String(r.url||'').replace(/^الفاتورة ناقصة( \([^)]*\))?:\s*/,''));
+const noImgClosed=r=>/^الفاتورة ناقصة \(اتقفلت/.test(String(r&&r.url||''));
+const noImgRecs=()=>recs().filter(r=>r.st!=='no'&&!hasImg(r)&&!noImgClosed(r));
 // يوسف ٢١ ديسمبر: اترجع جزء بس من الفاتورة (بيتكتب في خانة «اترجعتله» على الشيت: «… – جزء ١٢٦٣٩٫١٥ …»)
 const refPart=r=>{const m=r&&r.ref&&String(r.ref.by||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/٬/g,'').match(/جزء\s*([\d.]+)/);return m?+m[1]:0};
 const refOpen=r=>!r.ref||refPart(r)>0&&refPart(r)<r.paid-0.01;
@@ -2328,7 +2329,7 @@ function recView(id){
   const img=r.img||(/^(https?:|data:)/.test(r.url||'')?r.url:'');
   openSheet(`<h2>${esc(r.sup)} <span class="tag ${r.st==='ok'?'ok':r.st==='no'?'':'cl'}">${RST[r.st]}</span></h2>
   <p class="mut">${new Date(r.t).toLocaleString('ar-EG')} · سجّلها ${esc(r.by)} · ${unpaid(r)?'<b>لسه ما اتدفعتش للمورد</b>':esc(r.payer)+' دفع <b>'+ar(r.paid)+' ج</b>'} (إجمالي الفاتورة ${ar(recTot(r))})<br>مفتاح الفاتورة في الحسابات: <b>${esc(recKey(r))}</b></p>
-  ${img?(img.startsWith('data:')?`<img src="${img}" style="width:100%;border-radius:10px">`:`<button class="btn" data-iv="${esc(img)}" style="width:100%">📷 افتح صورة الفاتورة</button>`):(hasImg(r)?'<p class="mut">الصورة على الشيت.</p>':`<div class="note" style="color:var(--clay)"><b>🧾 الفاتورة ناقصة</b>${noImgWhy(r)?': '+esc(noImgWhy(r)):''}</div>${isAdmin()||r.by===S.servant?'<div class="row2"><button class="btn cl" id="raddimg" style="min-height:54px">📷 صوّر الفاتورة</button>'+galBtn('raddf')+'</div><input type="file" accept="image/*" capture="environment" id="raddf" hidden>':''}`)}
+  ${img?(img.startsWith('data:')?`<img src="${img}" style="width:100%;border-radius:10px">`:`<button class="btn" data-iv="${esc(img)}" style="width:100%">📷 افتح صورة الفاتورة</button>`):(hasImg(r)?'<p class="mut">الصورة على الشيت.</p>':`<div class="note" style="color:var(--clay)"><b>🧾 الفاتورة ناقصة</b>${noImgWhy(r)?': '+esc(noImgWhy(r)):''}</div>${noImgClosed(r)?'<p class="mut">اتقفلت من غير صورة، ومش ظاهرة في «فواتير ناقصة الصورة».</p>':isSuper()&&r.st!=='no'?'<button class="btn" id="rniclose" style="width:100%;margin-bottom:8px">مفيش صورة، اقفلها</button>':''}${isAdmin()||r.by===S.servant?'<div class="row2"><button class="btn cl" id="raddimg" style="min-height:54px">📷 صوّر الفاتورة</button>'+galBtn('raddf')+'</div><input type="file" accept="image/*" capture="environment" id="raddf" hidden>':''}`)}
   <h3>الأصناف</h3>${r.lines.map((l,k)=>{const it=BY[l.b],cur=it&&!it.pend?it.p:0,sug=ruleP(l.c),pre=r.prices?.[l.b]??(cur&&cur>=sug?cur:sug);
     return `<div class="card" style="padding:8px 10px"><b>${esc(l.n)}</b>${l.nw?' <span class="tag cl">صنف جديد</span>':''}<div class="mut">${ar(l.q)} × ${ar(l.c)} ج شراء${l.nw?' · '+esc(l.s):''}${cur?' · بيتباع دلوقتي '+ar(cur):''} · بالقاعدة ${ar(sug)}${cur&&sug>cur?' <b style="color:var(--clay)">↑ السعر لازم يزيد</b>':''}</div>
     ${adm?`<label class="mut">سعر البيع<input autocomplete="off" class="inp" data-pp="${k}" inputmode="decimal" value="${pre}" style="text-align:center" ${can('items')?'':'readonly'}></label>`:r.prices?.[l.b]?`<div class="mut">سعر البيع: ${ar(r.prices[l.b])}</div>`:''}</div>`}).join('')}
@@ -2336,6 +2337,7 @@ function recView(id){
   ${r.st==='no'&&r.why?`<p class="mut">اترفض: ${whyTxt(r)}</p>`:''}
   ${yNames().includes(r.payer)&&r.st!=='no'&&!unpaid(r)&&!r.ref?`<p class="mut">الفاتورة دي على الحساب الجاري بتاع ${esc(r.payer)}${isSuper()?' (في «📊 التقارير»)':''}، مش بتتعلّم لوحدها.</p>`:''}${isSuper()&&r.st!=='no'&&refDue(r)&&!unpaid(r)?`<h3>رجّعت لـ${esc(r.payer)} ${ar(refLeft(r))} جنيه؟</h3><div class="row2"><button class="btn" data-rrf="cash">رجّعتها كاش</button><button class="btn" data-rrf="insta">حوّلتها إنستا باي</button></div>`:''}
   ${r.ref&&refPart(r)?`<p class="mut">اترجعله جزء: ${esc(r.ref.by)}</p>`:''}${r.ref&&!refOpen(r)?`<p class="mut">اترجعتله${r.ref.m?' '+PM[r.ref.m]:''}${r.ref.by?' · '+esc(r.ref.by):''}${r.ref.t?' · '+new Date(r.ref.t).toLocaleDateString('ar-EG'):''} ✓</p>`:''}`);
+  if($('#rniclose'))$('#rniclose').onclick=()=>{const why=noImgWhy(r);const nr={...r,url:'الفاتورة ناقصة (اتقفلت – '+S.servant+'): '+why,u:Date.now()};S.recs=(S.recs||[]).filter(y=>y.id!==r.id).concat(nr);save();queue('rec',{id:r.id,noImgClose:1,t:r.t,sup:r.sup,by:r.by});toast('اتقفلت ✓ ومش هتظهر في الفواتير الناقصة');recView(r.id)};
   if($('#raddimg')){$('#raddimg').onclick=()=>{$('#raddf').value='';$('#raddf').click()};$('#raddf').onchange=async e=>{const f=e.target.files[0];if(!f)return;let img;try{img=await shrink(f)}catch(x){return toast('مقدرتش أفتح الصورة',1)}
     const nr={...r,img,noimg:'',u:Date.now()};S.recs=(S.recs||[]).filter(y=>y.id!==r.id).concat(nr);save();queue('rec',{id:r.id,addImg:1,img,t:r.t,sup:r.sup,by:r.by});toast('صورة الفاتورة اتضافت ✓');recView(r.id)}}
   if(!isAdmin())return;
