@@ -467,7 +467,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-22.0124';
+const APPV='2026-12-22.0805';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -2477,9 +2477,11 @@ function moneyHTML(){if(!isAdmin())return '';const me_=S.servant,L=moneyIn(),min
   let h=`<details class="sec"><summary>💵 الفلوس اللي معايا (آخر ٣٠ يوم)${mine.some(x=>!x.cf)?' ('+ar(mine.filter(x=>!x.cf).length)+' مستني تأكيدك)':''}</summary><p class="mut">اللي اتسلملك من الدرج والعهدة. أكّد كل مبلغ أول ما تستلمه.</p><div class="tot"><span>استلمت (متأكد)</span><span>${ar(tot)} ج</span></div>${mine.map(x=>mRow(x,1)).join('')}${ahA.map(a=>`<div class="line"><span class="nm"><b>${ar(a.amt)} ج</b> عهدة من ${esc(a.who)} · ${dtm(a.t)}</span><span class="tag ok">استلمتها</span></div>`).join('')}${!mine.length&&!ahA.length?'<p class="mut">مفيش.</p>':''}</details>`;
   if(isSuper()){const O=drOpen(),lc=(S.closes||[]).slice().sort((a,b)=>b.t-a.t)[0],inDr=O?drCalc(O).exp:lc?(lc.left!=null?lc.left:lc.cnt):0,AH=ahOpen(),old=L.filter(x=>!x.cf&&Date.now()-x.t>864e5),byA={};
     L.filter(x=>x.cf!=='no').forEach(x=>{byA[x.to]=byA[x.to]||{ok:0,w:0};byA[x.to][x.cf==='ok'?'ok':'w']+=x.amt});(S.ahd||[]).filter(a=>a.to==='admin'&&Date.now()-a.t<30*864e5).forEach(a=>{byA[a.by]=byA[a.by]||{ok:0,w:0};byA[a.by].ok+=a.amt});
+    const YA=((S.ya&&S.ya.A)||[]).map(x=>x.who);
     h+=`<details class="sec" ${old.length?'open':''}><summary>🏦 فلوس الكانتين فين${old.length?' ('+ar(old.length)+' متأخر تأكيدها)':''}</summary>
     <div class="line"><span class="nm">في الدرج ${O?'(مفتوح)':'(من آخر قفلة)'}</span><b>${ar(inDr)} ج</b></div>
-    ${Object.entries(byA).map(([n,v])=>`<div class="line"><span class="nm">مع ${esc(n)} (آخر ٣٠ يوم)${v.w?'<br><span class="mut">منهم '+ar(v.w)+' ج لسه ماأكدش</span>':''}</span><b>${ar(v.ok+v.w)} ج</b></div>`).join('')}
+    ${YA.map(n=>{const v=yaBal(n);return `<div class="line"><span class="nm">${v<0?esc(n)+' شايل فلوس الكانتين':'الكانتين عليه لـ'+esc(n)}<br><span class="mut">من الحساب الجاري</span></span><b>${ar(Math.abs(v))} ج</b></div>`}).join('')}
+    ${Object.entries(byA).filter(([n])=>!YA.includes(n)).map(([n,v])=>`<div class="line"><span class="nm">مع ${esc(n)} (آخر ٣٠ يوم)${v.w?'<br><span class="mut">منهم '+ar(v.w)+' ج لسه ماأكدش</span>':''}</span><b>${ar(v.ok+v.w)} ج</b></div>`).join('')}
     <div class="line"><span class="nm">عهدة مع الخدام</span><b>${ar(AH.reduce((a,x)=>a+x.tot,0))} ج</b></div>
     ${old.length?'<h3 style="color:var(--red)">اتسلّمت من أكتر من يوم ولسه محدش أكدها</h3>'+old.map(x=>mRow(x,0)).join(''):''}
     ${L.some(x=>x.cf==='no')?'<h3 style="color:var(--red)">قالوا ماستلموش</h3>'+L.filter(x=>x.cf==='no').map(x=>mRow(x,0)).join(''):''}
