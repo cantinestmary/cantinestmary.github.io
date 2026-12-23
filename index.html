@@ -437,6 +437,8 @@ body{background:#FFFFFF!important}header{background:#FFFFFF!important;border-bot
 .st b{-webkit-line-clamp:3!important;max-height:calc(3.75em + 2px)!important;min-height:calc(3.75em + 2px)!important;font-size:12px!important}.sti{height:calc(var(--th,134px) - 50px - 3.75em)!important}
 /* يوسف ٢٣ ديسمبر «اه اعمل كده»: صورة الصنف بعرض الكارت، ومن غير زرار الكاميرا في البيع (التفاصيل بضغطة طويلة) */
 .st .sti img{inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important}
+
+/* يوسف ٢٣ ديسمبر: صور العبوات (زجاجات وكانز وأكياس) تبان كاملة من غير قص */.sti.pk{background:#fff}.sti.pk img{inset:4px!important;width:calc(100% - 8px)!important;height:calc(100% - 8px)!important;object-fit:contain!important}
 </style>
 </head>
 <body>
@@ -472,7 +474,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2}).repla
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-23.1130';
+const APPV='2026-12-23.1830';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -728,8 +730,8 @@ const FAV=['سندوتشات','مشاريب سخنة'];
 let pagerObs=null;const TMIN=128;
 // شاشة البيع زي البوكلت: كل صفحة على قد الشاشة بالظبط، والقسم الكبير بيتقسم لكذا صفحة، والسحب صفحة صفحة
 // يوسف ٢٢ ديسمبر: نفس الصنف من ديرين (فراخ، مفروم…) بيتفرّق بنقطة لون الدير واسمه تحت الاسم. في شاشة البيع بس
-const MONC={'العجايبي':'#3F6D7A','بيشوي':'#B08A44','التوماسي':'#5E7A3A','النوبارية':'#A8432B','السريان':'#7A5C8E','الأنبا مقار':'#6B5B4B'};
-const monOf=it=>{const s=String(it.s||'');if(!/^دير/.test(s))return '';const k=Object.keys(MONC).find(k=>s.includes(k));return k||s.replace(/^دير\s*/,'')};
+const MONC={'العجايبي':'#A84B32','بيشوي':'#66752F','التوماسي':'#D9A11E','النوبارية':'#3F73B8','السريان':'#7A5C8E','الأنبا مقار':'#6B5B4B','واسيلي':'#B39463','فانوس':'#D07A2E','سو جود':'#4FA58C','الفؤاد':'#6A7F95'};
+/* يوسف ٢٣ ديسمبر: «منتجات دير التوماسي» ماكانش بيطلع له علامة لأنه مش بيبدأ بـ«دير» *//* يوسف ٢٣ ديسمبر: نفس العلامة لواسيلي وفانوس وسو جود والفؤاد */const monOf=it=>{const s=String(it.s||'');if(!/دير|واسيلي|فانوس|سو جود|الفؤاد/.test(s))return '';const k=Object.keys(MONC).find(k=>s.includes(k));return k||s.replace(/^.*?دير\s*/,'')};
 const monTag=it=>{const m=monOf(it);return m?`<i class="mnk" style="--mc:${MONC[m]||'#8a7f76'}">${esc(m)}</i>`:''};
 // يوسف ٢٢ ديسمبر: اسم الدير بيتكتب في العلامة اللي على الصورة، فبيتشال من آخر الاسم في الكارت بس
 const tName=it=>monOf(it)?String(it.n).replace(/\s*\([^)]*\)\s*$/,''):it.n;
@@ -743,7 +745,7 @@ function fitNames(root){(root||document).querySelectorAll('.st b[title]').forEac
 try{let _fq=0;new MutationObserver(()=>{if(_fq)return;_fq=requestAnimationFrame(()=>{_fq=0;fitNames()})}).observe(document.documentElement,{childList:true,subtree:true})}catch(_){}
 const kgTot=b=>Math.round(Object.keys(cart).filter(k=>bk(k)===b).reduce((a,k)=>a+cart[k],0)*BY[b].p*100)/100;
 const stile=it=>{const n=cq(it.b);return `<div class="st${n?' in':''}${isOut(it)&&!n?' out':''}" data-b="${esc(it.b)}" role="button" tabindex="0" aria-label="${esc(it.n)} ${it.p} جنيه">
-  <div class="sti">${it.i?`<img src="${esc(it.i)}" alt="" loading="lazy">`:`<span>${esc(it.n[0])}</span>`}${it.f===1?'<i class="fd">صيامي</i>':it.f===2?'<i class="fd fish">سمك</i>':''}${isOut(it)?'<i class="oo">نفذت</i>':''}${n?`<i class="qn">${ar(n)}</i>`:''}${monTag(it)}</div>
+  <div class="sti${/\/(sm23|cf23b?|tc23)\/|\/cg23\/(?!k04)|^img\/\d{8,13}\.jpg$/.test(it.i||'')?' pk':''}">${it.i?`<img src="${esc(it.i)}" alt="" loading="lazy">`:`<span>${esc(it.n[0])}</span>`}${it.f===1?'<i class="fd">صيامي</i>':it.f===2?'<i class="fd fish">سمك</i>':''}${isOut(it)?'<i class="oo">نفذت</i>':''}${n?`<i class="qn">${ar(n)}</i>`:''}${monTag(it)}</div>
   <b title="${esc(it.n)}">${esc(tName(it))}${dupName(it)?`<small style="display:block;font-weight:600;font-size:12px;opacity:.75">${esc(String(it.s||'').replace(/^مخبوزات\s*/,''))}</small>`:''}</b>${n?`<div class="sc"><button data-m="${esc(it.b)}" aria-label="ناقص واحد">−</button><span>${ar(isKg(it.b)?kgTot(it.b):it.p*n)} ج</span><button data-p="${esc(it.b)}" aria-label="زيادة واحد">+</button></div>`:`<div class="spr"><span class="sp">${ar(it.p)} <small>ج</small></span><span class="add" aria-hidden="true">+</span></div>`}</div>`};
 function fitGrid(){
   const W=Math.min(innerWidth,1240)-2*Math.max(innerWidth*.04,12);
