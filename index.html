@@ -474,7 +474,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2}).repla
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-23.2050';
+const APPV='2026-12-23.2307';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -597,7 +597,7 @@ async function pull2(){const t0=Date.now();
     if(j.devs||j.alerts){S.ya=j.ya||null;S.devs=j.devs||[];S.alerts=j.alerts||[];S.aerrs=j.errs||[];S.bak=j.bak||null;S.notes=j.notes||[]}
     if(j.queue)mergeQ(j.queue);
     if('shift' in j&&!OUT().some(o=>o.type==='shift'))S.shift=j.shift?{...j.shift,d:today()}:null;
-    if(j.items.length){const ph={};BASE.forEach(i=>ph[i.b]=i.i);if(j.pics){const keep={};OUT().filter(o=>o.type==='pic'||o.type==='picok').forEach(o=>{const b=o.data.b;if(S.pics&&S.pics[b])keep[b]=S.pics[b]});S.pics={...j.pics,...keep}}ITEMS=j.items.map(i=>({...i,i:picU(i.b)||ph[i.b]||i.i||''}));BY={};ITEMS.forEach(i=>BY[i.b]=i);
+    if(j.items.length){const ph={};BASE.forEach(i=>ph[i.b]=i.i);if(j.pics){const keep={};OUT().filter(o=>o.type==='pic'||o.type==='picok').forEach(o=>{const b=o.data.b;if(S.pics&&S.pics[b])keep[b]=S.pics[b]});S.pics={...j.pics,...keep}}ITEMS=j.items.map(i=>({...i,i:picU(i.b)||pv(ph[i.b]||i.i)}));BY={};ITEMS.forEach(i=>BY[i.b]=i);
       // ١٤ ديسمبر: آخر قايمة أصناف من الشيت تتحفظ، عشان بعد التحديث الكارت مايفقدش الأصناف الجديدة والأسعار ماترجعش قديمة لحد ما الشيت يرد
       try{localStorage.setItem(KEY+'-items',JSON.stringify(j.items))}catch(e){}
       const po=new Set(OUT().filter(o=>o.type==='item').map(o=>o.data.b)),pu=new Set(OUT().filter(o=>o.type==='iupd').map(o=>o.data.b));
@@ -745,7 +745,7 @@ function fitNames(root){(root||document).querySelectorAll('.st b[title]').forEac
 try{let _fq=0;new MutationObserver(()=>{if(_fq)return;_fq=requestAnimationFrame(()=>{_fq=0;fitNames()})}).observe(document.documentElement,{childList:true,subtree:true})}catch(_){}
 const kgTot=b=>Math.round(Object.keys(cart).filter(k=>bk(k)===b).reduce((a,k)=>a+cart[k],0)*BY[b].p*100)/100;
 const stile=it=>{const n=cq(it.b);return `<div class="st${n?' in':''}${isOut(it)&&!n?' out':''}" data-b="${esc(it.b)}" role="button" tabindex="0" aria-label="${esc(it.n)} ${it.p} جنيه">
-  <div class="sti${/\/(sm23|cf23b?|tc23)\/|\/cg23\/(?!k04)|^img\/\d{8,13}\.jpg$/.test(it.i||'')?' pk':''}">${it.i?`<img src="${esc(it.i)}" alt="" loading="lazy">`:`<span>${esc(it.n[0])}</span>`}${it.f===1?'<i class="fd">صيامي</i>':it.f===2?'<i class="fd fish">سمك</i>':''}${isOut(it)?'<i class="oo">نفذت</i>':''}${n?`<i class="qn">${ar(n)}</i>`:''}${monTag(it)}</div>
+  <div class="sti${/\/cf23b\/ponky-original|^img\/\d{8,13}\.jpg(\?|$)/.test(it.i||'')?' pk':''}">${it.i?`<img src="${esc(it.i)}" alt="" loading="lazy">`:`<span>${esc(it.n[0])}</span>`}${it.f===1?'<i class="fd">صيامي</i>':it.f===2?'<i class="fd fish">سمك</i>':''}${isOut(it)?'<i class="oo">نفذت</i>':''}${n?`<i class="qn">${ar(n)}</i>`:''}${monTag(it)}</div>
   <b title="${esc(it.n)}">${esc(tName(it))}${dupName(it)?`<small style="display:block;font-weight:600;font-size:12px;opacity:.75">${esc(String(it.s||'').replace(/^مخبوزات\s*/,''))}</small>`:''}</b>${n?`<div class="sc"><button data-m="${esc(it.b)}" aria-label="ناقص واحد">−</button><span>${ar(isKg(it.b)?kgTot(it.b):it.p*n)} ج</span><button data-p="${esc(it.b)}" aria-label="زيادة واحد">+</button></div>`:`<div class="spr"><span class="sp">${ar(it.p)} <small>ج</small></span><span class="add" aria-hidden="true">+</span></div>`}</div>`};
 function fitGrid(){
   const W=Math.min(innerWidth,1240)-2*Math.max(innerWidth*.04,12);
@@ -2408,6 +2408,7 @@ function bindPendItems(after){document.querySelectorAll('[data-ipok]').forEach(b
 // المسؤول الرئيسي: الصورة بتتغيّر على طول. أي حد تاني: بتروح «محتاجاك» عند يوسف وأبونا لحد ما يوافقوا.
 // الصغيرة (٢٤٠ بكسل) بتتعرض على كل الموبايلات، والكبيرة بتتحفظ في Drive وClaude بيشيل خلفيتها ويحطها في الأبلكيشن في النزول الجاي.
 const picU=b=>{const x=S.pics&&S.pics[b];return x&&x.u||''};
+const pv=p=>/^img\/(sm23c?|cf23b?|tc23|cg23)\//.test(p||'')&&!/\?/.test(p)?p+'?z2':(p||'');
 const picPend=()=>Object.entries(S.pics||{}).filter(([b,x])=>x.w).map(([b,x])=>({b,...x.w}));
 function picPendHTML(PP){return PP.map(x=>{const it=BY[x.b];return `<div class="card"><div class="bar" style="gap:10px;align-items:flex-start"><img src="${esc(x.u)}" alt="" style="width:96px;height:96px;object-fit:contain;border-radius:12px;background:#F2E5D0;flex:none"><div style="flex:1"><b>${esc(it?it.n:x.b)}</b><div class="mut">صوّرها ${esc(x.by)} · ${tm(x.t)}</div>${it&&it.i?`<div class="mut" style="margin-top:4px">الصورة الحالية:</div><img src="${esc(it.i)}" alt="" style="width:56px;height:56px;object-fit:contain;border-radius:8px;background:#F2E5D0">`:''}</div></div><div class="row2" style="margin-top:8px"><button class="btn ok" data-pk="${esc(x.b)}|1">وافق ✓</button><button class="btn" data-pk="${esc(x.b)}|0">لأ، سيب القديمة</button></div></div>`}).join('')}
 function bindPics(){document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const [k,ok]=b.dataset.pk.split('|'),x=S.pics&&S.pics[k];if(!x||!x.w)return;
@@ -2976,8 +2977,8 @@ if(LIVE&&'serviceWorker' in navigator){
 }
 addEventListener('pagehide',()=>save());addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save()});
 fetch('items.json').then(r=>r.json()).then(d=>{fixNames();BASE=d;const SI=(()=>{try{const x=JSON.parse(localStorage.getItem(KEY+'-items')||'null');return Array.isArray(x)&&x.length?x:null}catch(e){return null}})();
-  if(SI){const ph={};d.forEach(i=>ph[i.b]=i.i);ITEMS=SI.map(i=>({...i,i:picU(i.b)||ph[i.b]||i.i||''}));ITEMS.forEach(i=>BY[i.b]=i);(S.extra||[]).forEach(i=>{if(!BY[i.b]){ITEMS.push(i);BY[i.b]=i}})}
-  else{ITEMS=d.map(i=>picU(i.b)?{...i,i:picU(i.b)}:i).concat(S.extra||[]);d.forEach(i=>BY[i.b]=i);ITEMS.forEach(i=>BY[i.b]=i)}applyPupd();
+  if(SI){const ph={};d.forEach(i=>ph[i.b]=i.i);ITEMS=SI.map(i=>({...i,i:picU(i.b)||pv(ph[i.b]||i.i)}));ITEMS.forEach(i=>BY[i.b]=i);(S.extra||[]).forEach(i=>{if(!BY[i.b]){ITEMS.push(i);BY[i.b]=i}})}
+  else{ITEMS=d.map(i=>picU(i.b)?{...i,i:picU(i.b)}:{...i,i:pv(i.i)}).concat(S.extra||[]);d.forEach(i=>BY[i.b]=i);ITEMS.forEach(i=>BY[i.b]=i)}applyPupd();
   if(!Object.keys(cart).length&&S.cart){cart=Object.fromEntries(Object.entries(S.cart).filter(([b,n])=>BY[bk(b)]&&n>0));if(!custName)custName=S.cn||''}render();syncPill();pull().then(push);if(!S.servant||Date.now()-(S.seen||0)>lockMin()*60000)login()}).catch(()=>{$('#main').innerHTML='<p>مقدرتش أحمّل الأصناف. اقفل الصفحة وافتحها تاني.</p>'});
 }
 </script>
