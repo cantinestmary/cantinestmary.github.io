@@ -474,7 +474,7 @@ const ar=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2}).repla
 // ENV بيتكتب وقت البناء (build.sh): live = الحقيقي، test = بيئة التجربة. كل واحدة ليها موقعها وشيتها وتخزينها
 const ENV='live',TEST=ENV==='test';
 const KEY=TEST?'kantin-test-v1':'kantin-proto-v1';
-const APPV='2026-12-24.1718';
+const APPV='2026-12-25.1609';
 let S={users:[],seen:0,servant:'',sales:[],counts:{},countAt:null,orders:[],out:[],api:'',synced:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 // الأبلكيشن الحقيقي: لينك الشيت جوه الأبلكيشن، ومفيش مفتاح. كل واحد بياخد «تصريح» للموبايل ده لما يدخل برقمه والنت شغال
@@ -2476,8 +2476,10 @@ function srvData(){const sup=new Set(yNames()),U=(S.users||[]).filter(u=>u.n&&!s
   ahOpen().forEach(s=>{if(s.by&&!sup.has(s.by))g(s.by).ah.push(s)});
   S.orders.forEach(o=>{const c=srvNorm(o.c);const u=U.find(u=>srvNorm(u.n)===c);if(!u)return;const w=oOwe(o);if(w>0.004)g(u.n).od.push({o,w})});
   return Object.values(M).map(x=>{const L=Math.round(x.rf.reduce((a,r)=>a+refLeft(r),0)*100)/100,A=Math.round((x.ah.reduce((a,s)=>a+s.tot,0)+x.od.reduce((a,y)=>a+y.w,0))*100)/100;return {...x,L,A,net:Math.round((L-A)*100)/100}}).filter(x=>x.L||x.A).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net))}
-function srvLine(){if(!isSuper())return '';const D=srvData();if(!D.length)return '<h3>الخدام</h3><p class="mut">مفيش فلوس لحد من الخدام ولا عليه دلوقتي.</p>';
-  return '<h3>الخدام</h3>'+D.map(x=>`<details class="line" style="display:block"><summary style="display:flex;justify-content:space-between;cursor:pointer"><span class="nm">${esc(x.n)}<br><span class="mut">${x.L?'ليه '+ar(x.L)+' ج':''}${x.L&&x.A?' · ':''}${x.A?'عليه '+ar(x.A)+' ج':''}</span></span><b>${yaTxt(x.net)}</b></summary>
+// ٢٤ ديسمبر (يوسف): كل الخدام يظهروا في التقرير حتى اللي مالهمش حركة، والموقوف عليه علامة
+function srvAll(){const sup=new Set(yNames()),D=srvData(),have=new Set(D.map(x=>x.n));const Z=(S.users||[]).filter(u=>u.n&&!sup.has(u.n)&&u.lv!=='super'&&!have.has(u.n)).map(u=>({n:u.n,rf:[],ah:[],od:[],L:0,A:0,net:0,off:u.on===false})).sort((a,b)=>(a.off-b.off)||a.n.localeCompare(b.n,'ar'));D.forEach(x=>{const u=(S.users||[]).find(u=>u.n===x.n);x.off=!!(u&&u.on===false)});return D.concat(Z)}
+function srvLine(){if(!isSuper())return '';const D=srvAll();if(!D.length)return '<h3>الخدام</h3><p class="mut">مفيش خدام متسجلين.</p>';
+  return '<h3>الخدام</h3>'+D.map(x=>`<details class="line" style="display:block"><summary style="display:flex;justify-content:space-between;cursor:pointer"><span class="nm">${esc(x.n)}${x.off?' <span class="mut">(موقوف)</span>':''}<br><span class="mut">${x.L?'ليه '+ar(x.L)+' ج':''}${x.L&&x.A?' · ':''}${x.A?'عليه '+ar(x.A)+' ج':''}${!x.L&&!x.A?'مالوش ولا عليه حاجة':''}</span></span><b>${x.L||x.A?yaTxt(x.net):'٠'}</b></summary>
   ${x.rf.map(r=>`<div class="mut">ليه: فاتورة ${esc(r.sup)} ${ar(refLeft(r))} ج${refPart(r)?' (باقي من '+ar(r.paid)+')':''}${r.st==='wait'?' (مستني موافقة)':''}</div>`).join('')}
   ${x.ah.map(s=>`<div class="mut">عليه: كاش عهدة ${esc(s.d||'')} ${ar(s.tot)} ج</div>`).join('')}
   ${x.od.map(y=>`<div class="mut">عليه: أوردر ${esc(y.o.dt||'')} اتسلّم ولسه ماتدفعش ${ar(Math.round(y.w*100)/100)} ج</div>`).join('')}</details>`).join('')}
